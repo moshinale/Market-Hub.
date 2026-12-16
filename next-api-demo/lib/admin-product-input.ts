@@ -1,0 +1,67 @@
+import { z } from "zod";
+
+const imageUrl = z.string().trim().min(1).refine((value) => {
+  if (value.startsWith("/") && !value.startsWith("//") && !value.split("/").includes("..")) return true;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}, "Use an http/https image URL or a path to an image inside public/.");
+
+const productFields = {
+  title: z.string().trim().min(2).max(120),
+  description: z.string().trim().min(5).max(2_000),
+  category: z.string().trim().min(2).max(80),
+  brand: z.string().trim().max(100).transform((value) => value || null).optional(),
+  sku: z.string().trim().max(64).transform((value) => value || null).optional(),
+  price: z.coerce.number().finite().min(0.01).max(1_000_000),
+  discountPercentage: z.coerce.number().finite().min(0).max(100),
+  thumbnail: imageUrl,
+  images: z.array(imageUrl).max(10),
+  shippingInformation: z.string().trim().max(300).transform((value) => value || null).optional(),
+  warrantyInformation: z.string().trim().max(300).transform((value) => value || null).optional(),
+  returnPolicy: z.string().trim().max(300).transform((value) => value || null).optional(),
+  isActive: z.boolean(),
+};
+
+// New catalog entries start with zero stock. Staff update stock on the separate Inventory page.
+export const adminProductInputSchema = z.object({
+  ...productFields,
+  images: productFields.images.default([]),
+  isActive: productFields.isActive.default(true),
+  stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+
+// Product edits cannot change stock; that field belongs to the inventory workflow.
+export const adminProductUpdateSchema = z.object(productFields).partial().strict().refine(
+  (fields) => Object.keys(fields).length > 0,
+  "Provide at least one product detail to update."
+);
+
+export type AdminProductInput = z.infer<typeof adminProductInputSchema>;
+export type AdminProductUpdate = z.infer<typeof adminProductUpdateSchema>;
+
+// Prisma stores image arrays as JSON text because this project uses SQLite.
+export function toProductWriteData(input: AdminProductInput) {
+  const { images, ...fields } = input;
+  return {
+    ...fields,
+    imagesJson: JSON.stringify(images.length ? images : [input.thumbnail]),
+  };
+}
+
+export function toProductUpdateData(input: AdminProductUpdate) {
+  const { images, ...fields } = input;
+  return {
+    ...fields,
+    ...(images !== undefined
+      ? { imagesJson: JSON.stringify(images.length ? images : input.thumbnail ? [input.thumbnail] : []) }
+      : {}),
+  };
+}
+
+export function isUniqueConstraintError(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}

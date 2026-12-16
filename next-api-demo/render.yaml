@@ -1,0 +1,38 @@
+# Render Blueprint for a single-instance deployment with SQLite on a persistent disk.
+# Secret values are prompted for by Render and are never stored in this file.
+services:
+  - type: web
+    name: markethub-internship-demo
+    runtime: node
+    region: singapore
+    plan: 0.5c-512mb
+    buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+    startCommand: npm run db:deploy && npm run start:managed
+    healthCheckPath: /api/health
+    disk:
+      name: markethub-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: DATABASE_URL
+        value: file:/var/data/markethub.sqlite
+      - key: DATABASE_BACKUP_DIR
+        value: /var/data/backups
+      - key: DATABASE_BACKUP_RETENTION_DAYS
+        value: "30"
+      - key: PRODUCT_UPLOAD_DIR
+        value: /var/data/uploads/products
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_TRUST_HOST
+        value: "true"
+      - key: APP_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

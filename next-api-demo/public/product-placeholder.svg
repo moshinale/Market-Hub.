@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" rx="16" fill="#F6F7F8"/>
+  <rect x="142" y="78" width="116" height="116" rx="24" fill="#FFF0E2"/>
+  <path d="M169 122h62l-5 49h-52l-5-49Z" stroke="#D96A2B" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M181 125v-9a19 19 0 0 1 38 0v9" stroke="#D96A2B" stroke-width="7" stroke-linecap="round"/>
+  <text x="200" y="226" fill="#737D86" font-family="Arial, sans-serif" font-size="16" text-anchor="middle">Image unavailable</text>
+</svg>

@@ -1,0 +1,144 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+model Task {
+  id        Int      @id @default(autoincrement())
+  title     String
+  role      String   @default("shared")
+  ownerId   Int?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+model User {
+  id                 Int                       @id @default(autoincrement())
+  name               String
+  email              String                    @unique
+  passwordHash       String
+  role               String                    @default("customer")
+  sessionVersion     Int                       @default(0)
+  emailVerifiedAt    DateTime?
+  createdAt          DateTime                  @default(now())
+  tasks              Task[]
+  orders             Order[]
+  addresses          Address[]
+  emailToken         EmailVerificationToken?
+  passwordResetToken PasswordResetToken?
+}
+
+model Order {
+  id              Int         @id @default(autoincrement())
+  userId          Int
+  status          String      @default("placed")
+  total           Float
+  paymentMethod   String      @default("cod")
+  paymentStatus   String      @default("pending")
+  checkoutSessionId String?   @unique
+  paymentIntentId String?     @unique
+  trackingCode    String?     @unique
+  shippingName    String
+  shippingAddress String
+  shippingCity    String
+  createdAt       DateTime    @default(now())
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items           OrderItem[]
+
+  @@index([userId, createdAt])
+}
+
+model Address {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  label          String   @default("Home")
+  recipientName  String
+  streetAddress  String
+  city           String
+  phone          String?
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDefault])
+}
+
+model EmailVerificationToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PasswordResetToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Persistent buckets let login throttling work across route requests and restarts.
+model LoginAttempt {
+  identifier     String   @id
+  attempts       Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  blockedUntil   DateTime?
+  updatedAt      DateTime @updatedAt
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  productId Int
+  title     String
+  unitPrice Float
+  quantity  Int
+  thumbnail String
+  inventoryReserved Boolean @default(false)
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+// Products are owned by the shop. OrderItem keeps a title/price/image snapshot,
+// so past receipts remain readable if an admin later edits or archives a product.
+model Product {
+  id                    Int      @id @default(autoincrement())
+  title                 String
+  description           String
+  category              String
+  brand                 String?
+  sku                   String?  @unique
+  price                 Float
+  discountPercentage    Float    @default(0)
+  rating                Float    @default(0)
+  stock                 Int      @default(0)
+  thumbnail             String
+  imagesJson            String   @default("[]")
+  warrantyInformation   String?
+  shippingInformation   String?
+  returnPolicy          String?
+  minimumOrderQuantity  Int      @default(1)
+  weight                Float?
+  dimensionsJson        String?
+  reviewsJson           String   @default("[]")
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([isActive, category])
+}
