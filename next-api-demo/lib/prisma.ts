@@ -8,12 +8,17 @@ const adapter = new PrismaBetterSqlite3({ url: connectionString });
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  prismaClass: typeof PrismaClient | undefined;
 };
 
-export const prisma =
-  globalForPrisma.prisma ?? new PrismaClient({ adapter });
+// `prisma generate` creates a new class. A client from the old class does not know the new
+// tables, so keep the saved client only while its class is still the current one.
+const savedClient = globalForPrisma.prismaClass === PrismaClient ? globalForPrisma.prisma : undefined;
+
+export const prisma = savedClient ?? new PrismaClient({ adapter });
 
 // Reuse one connection during Next.js development reloads; production has one server process.
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaClass = PrismaClient;
 }
