@@ -49,12 +49,12 @@ Each `npm.cmd run dev` start creates a fresh local session ID, so signing in aga
 3. Open `/login` and sign in. NextAuth checks the verified account in SQLite, verifies the bcrypt password hash, and creates a protected session.
 4. The first local customer visit imports demo products into SQLite if the catalog is empty. Search by product, brand, or SKU; filter by category, stock, and sale status; sort results; or open product details. The cart is saved per account in this browser.
 5. Add delivery addresses from `/account`, or enter one during checkout. Choose cash on delivery, or choose card checkout after Stripe is configured.
-6. After an order, open `/orders/{id}` to track it. Cash-on-delivery orders can be edited while placed. Paid card orders can be cancelled before fulfillment, which requests a Stripe refund.
-7. Staff or admin accounts can confirm, process, ship, and deliver orders. Customers receive an email after checkout and when the status changes to shipped or delivered, if email delivery is configured.
+6. After an order, open `/orders/{id}` to track it. Cash-on-delivery orders can be edited while placed. Customers can cancel a paid card order until staff confirm it, which requests a Stripe refund.
+7. Staff or admin accounts can confirm, process, ship, and deliver orders, or cancel them any time before shipping. Cancelling a paid card order refunds it through Stripe, and delivering a cash order marks it paid. Customers receive an email after checkout and when the status changes to shipped or delivered, if email delivery is configured.
 8. `/account` lets a customer update their name or password, manage saved delivery addresses, and view recent order history. A password change signs out existing sessions.
 9. Sign out from the marketplace to end the current NextAuth session.
 
-New signups are customers by design. To make a local admin account, first create an account at `/signup`, then run `npm.cmd run db:make-admin -- you@example.com` with that account's email. Sign out and back in so the admin role is loaded into the session. This helper is a local command, not a public endpoint; never expose a public role selector or allow self-selected roles in a real app.
+New signups are customers by design. To make a local admin account, first create an account at `/signup`, then run `npm.cmd run db:make-admin -- you@example.com` with that account's email. Sign out and back in so the admin role is loaded into the session. After that, invite staff and other admins from `/dashboard/admin/team`. This helper is a local command, not a public endpoint; never expose a public role selector or allow self-selected roles in a real app.
 
 ## Manage products and inventory
 
@@ -64,13 +64,13 @@ New signups are customers by design. To make a local admin account, first create
 4. Add or edit the product details, then choose the main product image from your computer. JPEG, PNG, WebP, and GIF files up to 5 MB are accepted. Optional additional image URLs can be listed for a product gallery.
 5. Use the stock column to see inventory levels. Archiving hides a product from the customer catalog but keeps it and its previous order snapshots in the database; an archived product can be restored later.
 
-The product catalog is stored in the SQLite `Product` table. In development, the first customer visit imports the sample catalog if the database has no products; an admin can also import it from the product page. Customer pages and checkout then read the local catalog. At checkout, the server rechecks the saved product price and available stock, then decreases stock and saves the order in one database transaction. Editing an unprocessed order adjusts stock by the quantity difference. Cancelling an order returns its reserved stock.
+The product catalog is stored in the SQLite `Product` table. In development, the first customer visit imports the sample catalog if the database has no products; an admin can also import it from the product page. Customer pages and checkout then read the local catalog. At checkout, the server rechecks the saved product price, minimum order quantity, and available stock, then decreases stock and saves the order in one database transaction. Editing an unprocessed order adjusts stock by the quantity difference. Cancelling an order returns its reserved stock.
 
 ## Customer account and security
 
 `/account` is available to any signed-in user. Name and password changes are checked on the server. Passwords are stored as bcrypt hashes. Saved delivery addresses belong to their account; only the signed-in owner can add, update, set a default, or remove them. Recent orders link to their tracking pages.
 
-New accounts must verify their email before login. Verification and password-reset links contain random one-time tokens; the database stores only each token's SHA-256 hash. Verification links expire after 24 hours and password-reset links after one hour. Forgot-password responses do not disclose whether an email exists. Login attempts are throttled after five failures in a 15-minute window using hashed email and IP buckets. Changing a password increments the account's session version, invalidating sessions from other devices.
+New accounts must verify their email before login. Verification and password-reset links contain random one-time tokens; the database stores only each token's SHA-256 hash. Verification links expire after 24 hours and password-reset links after one hour. Forgot-password responses do not disclose whether an email exists. Within a 15-minute window, login is blocked after five failures for one account, or 30 failures from one IP address, so one person cannot lock out a shared network. Emails and IP addresses are stored as hashes. Changing a password increments the account's session version, invalidating sessions from other devices.
 
 Set `RESEND_API_KEY`, `EMAIL_FROM`, and the public `APP_URL` (for example, `https://shop.example.com`) to send email through Resend. Configure a verified sending domain before sending production email. Local development without Resend displays verification and reset links on screen.
 
@@ -99,6 +99,8 @@ Set `DATABASE_BACKUP_DIR` to a persistent backup location. The deployment comman
 | `npm.cmd run start` | Serve the production build |
 | `npm.cmd run start:managed` | Serve the production build and create scheduled SQLite backups |
 | `npm.cmd run lint` | Run ESLint |
+| `npm.cmd run typecheck` | Check TypeScript types |
+| `npm.cmd run test` | Run the automated tests against a temporary database (never `dev.db`) |
 | `npm.cmd run db:generate` | Generate Prisma Client from the schema |
 | `npm.cmd run db:migrate` | Create/apply local database migrations |
 | `npm.cmd run db:studio` | Open Prisma Studio (the current Studio release may reject this SQLite URL) |
@@ -117,14 +119,15 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `/` redirects to `/login`
 - `/signup`, `/login`
 - `/dashboard/customer` (marketplace, cart, checkout, and order history)
-- `/orders/1` (track and edit your order)
+- `/orders/1` (track and edit your order; read-only for staff and admins)
 - `/products/1` (product information, photos, specifications, reviews, and quantity-aware add to cart)
 - `/dashboard/admin` (shop overview, inventory alerts, and recent orders)
 - `/dashboard/staff` (staff task manager)
 - `/dashboard/admin/products` (admin-only product catalog and inventory)
 - `/dashboard/staff/orders` (staff/admin order fulfillment)
 - `/tasks` (task manager page; requires sign-in)
-- `/shop` (customer marketplace)
+- `/shop` (short link to the customer marketplace)
+- `/dashboard/admin/team` (invite staff and administrators)
 
 ### API
 
@@ -166,7 +169,9 @@ app/api/orders/      Authenticated checkout and order history
 scripts/             Admin helper, safe SQLite backup, and managed production start
 app/dashboard/admin/products/ Admin-only product and inventory management
 app/api/admin/products/ Admin-only catalog API
-lib/order-checkout.ts Server-side price checks and stock reservation
+lib/order-checkout.ts Server-side price, minimum quantity, and stock checks
+lib/order-cancellation.ts Shared cancel, refund, and restock flow
+tests/               Automated tests for orders, access, and login limits
 public/              Static assets
 ```
 

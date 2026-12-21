@@ -1,23 +1,27 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { z } from "zod";
+import { cancelOrder } from "@/lib/order-cancellation";
 import { sendOrderStatusNotice } from "@/lib/order-notifications";
+import { isTeamRole } from "@/lib/roles";
 
 const statusSchema = z.object({
   orderId: z.coerce.number().int().positive(),
   status: z.enum(["confirmed", "processing", "shipped", "delivered", "cancelled"]),
 });
 
-const nextStatuses: Record<string, string[]> = {
-  placed: ["confirmed", "cancelled"],
-  confirmed: ["processing", "cancelled"],
-  processing: ["shipped", "cancelled"],
-  shipped: ["delivered"],
+const nextStatus: Record<string, string> = {
+  placed: "confirmed",
+  confirmed: "processing",
+  processing: "shipped",
+  shipped: "delivered",
 };
+// Staff can cancel any order that has not left the store yet.
+const staffCancellableStatuses = ["placed", "confirmed", "processing"];
 
 async function staffUser() {
   const user = await getCurrentUser();
-  return user && (user.role === "staff" || user.role === "admin") ? user : null;
+  return user && isTeamRole(user.role) ? user : null;
 }
 
 export async function GET(request: Request) {
@@ -56,41 +60,32 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "Choose a valid next order status." }, { status: 400 });
   }
 
+  if (result.data.status === "cancelled") {
+    // Cancelling also refunds paid card orders and returns reserved stock.
+    const cancellation = await cancelOrder(result.data.orderId, { allowedStatuses: staffCancellableStatuses });
+    if ("error" in cancellation) return Response.json({ error: cancellation.error }, { status: cancellation.status });
+    return Response.json({ order: cancellation.order });
+  }
+
   const outcome = await prisma.$transaction(async (transaction) => {
-    const existing = await transaction.order.findUnique({
-      where: { id: result.data.orderId },
-      include: { items: true },
-    });
+    const existing = await transaction.order.findUnique({ where: { id: result.data.orderId } });
     if (!existing) return { error: "Order not found.", status: 404 as const };
-    if (result.data.status === "cancelled" && existing.paymentMethod === "card" && existing.paymentStatus === "paid") {
-      return { error: "Paid card orders must be cancelled from the customer's tracking page so Stripe can issue the refund.", status: 409 as const };
-    }
     // Enforce the order workflow on the server, so staff cannot skip fulfillment steps.
-    if (!nextStatuses[existing.status]?.includes(result.data.status)) {
+    if (nextStatus[existing.status] !== result.data.status) {
       return {
         error: `An order cannot move from ${existing.status} to ${result.data.status}.`,
         status: 409 as const,
       };
     }
 
+    // Cash on delivery is collected at the door, so delivery is also the moment of payment.
+    const cashCollected = result.data.status === "delivered" && existing.paymentMethod === "cod";
     const changed = await transaction.order.updateMany({
       where: { id: existing.id, status: existing.status },
-      data: { status: result.data.status },
+      data: { status: result.data.status, ...(cashCollected ? { paymentStatus: "paid" } : {}) },
     });
     if (changed.count !== 1) {
       return { error: "The order status changed. Refresh the list and try again.", status: 409 as const };
-    }
-
-    if (result.data.status === "cancelled") {
-      // Cancelled orders return their reserved items to the available inventory.
-      for (const item of existing.items) {
-        if (!item.inventoryReserved) continue;
-        await transaction.product.updateMany({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        });
-        await transaction.orderItem.update({ where: { id: item.id }, data: { inventoryReserved: false } });
-      }
     }
 
     const order = await transaction.order.findUnique({

@@ -35,7 +35,7 @@ const formatPrice = (value: number) =>
 const paymentLabel = (method: string) => method === "cod" ? "Cash on delivery" : method === "card" ? "Card payment" : "Card payment · demo";
 function paymentNote(order: Order) {
   if (order.paymentMethod !== "card") return order.paymentMethod === "cod"
-    ? "Pay in cash when the order is delivered."
+    ? order.paymentStatus === "paid" ? "Paid in cash on delivery." : "Pay in cash when the order is delivered."
     : "This older card selection was a demo. No card details were collected and no payment was processed.";
   if (order.paymentStatus === "paid") return "Paid securely through Stripe. If you cancel before fulfillment, MarketHub requests a refund.";
   if (order.paymentStatus === "refund_pending") return "Your order is cancelled. Stripe is still processing the refund; check this page again for an update.";
@@ -56,7 +56,10 @@ function keepOrderImages(nextOrder: Order, previousOrder: Order): Order {
   };
 }
 
-export default function OrderTracking({ order: initialOrder, userId }: { order: Order; userId: number }) {
+export default function OrderTracking({ order: initialOrder, userId, staffHomeHref }: { order: Order; userId: number; staffHomeHref?: string }) {
+  // staffHomeHref is set only for staff and admins, who get a read-only view of the order.
+  const isStaffView = Boolean(staffHomeHref);
+  const homeHref = staffHomeHref ?? "/dashboard/customer";
   const [order, setOrder] = useState(initialOrder);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -80,8 +83,8 @@ export default function OrderTracking({ order: initialOrder, userId }: { order: 
   })));
 
   const currentStage = stages.indexOf(order.status);
-  const editable = order.status === "placed" && order.paymentMethod !== "card";
-  const cancellable = order.status === "placed" || order.status === "awaiting_payment";
+  const editable = !isStaffView && order.status === "placed" && order.paymentMethod !== "card";
+  const cancellable = !isStaffView && (order.status === "placed" || order.status === "awaiting_payment");
   const totalItems = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
@@ -128,9 +131,12 @@ export default function OrderTracking({ order: initialOrder, userId }: { order: 
   }, [cancelDialogOpen]);
 
   useEffect(() => {
-    if (order.paymentStatus !== "paid") return;
+    // Empty the cart only on the return trip from Stripe. Reopening an old paid order must not clear a new cart.
+    const returnedFromCheckout = new URLSearchParams(window.location.search).get("payment") === "success";
+    if (isStaffView || order.paymentStatus !== "paid" || !returnedFromCheckout) return;
     localStorage.removeItem(`markethub-cart-${userId}`);
-  }, [order.paymentStatus, userId]);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [isStaffView, order.paymentStatus, userId]);
 
   useEffect(() => {
     if (order.status !== "awaiting_payment") return;
@@ -253,15 +259,17 @@ export default function OrderTracking({ order: initialOrder, userId }: { order: 
   return (
     <main className="orderPage">
       <header className="orderHeader">
-        <Link className="marketBrand" href="/dashboard/customer"><span>Market</span>Hub</Link>
-        <Link href="/dashboard/customer">Continue shopping</Link>
+        <Link className="marketBrand" href={homeHref}><span>Market</span>Hub</Link>
+        <Link href={homeHref}>{isStaffView ? "Back to orders" : "Continue shopping"}</Link>
       </header>
       <div className="orderPageContainer">
         <nav className="productBreadcrumb" aria-label="Breadcrumb">
-          <Link href="/dashboard/customer">Marketplace</Link><span>/</span><span aria-current="page">Order #{order.id}</span>
+          <Link href={homeHref}>{isStaffView ? "Customer orders" : "Marketplace"}</Link><span>/</span><span aria-current="page">Order #{order.id}</span>
         </nav>
         <section className="orderThankYou">
-          <div><span className="orderCheck" aria-hidden="true">✓</span><div><p className="marketEyebrow">THANK YOU FOR YOUR ORDER</p><h1>We’ve got it from here.</h1><p>Your order is saved. You can follow its progress and update it while it’s still being prepared.</p></div></div>
+          <div><span className="orderCheck" aria-hidden="true">✓</span><div>{isStaffView
+            ? <><p className="marketEyebrow">STAFF VIEW</p><h1>Order #{order.id}</h1><p>This is the customer’s tracking page. Change the order’s status from the order queue.</p></>
+            : <><p className="marketEyebrow">THANK YOU FOR YOUR ORDER</p><h1>We’ve got it from here.</h1><p>Your order is saved. You can follow its progress and update it while it’s still being prepared.</p></>}</div></div>
           <div className="orderIdentity"><span>Order number</span><strong>#{order.id}</strong><span>Tracking code</span><strong>{order.trackingCode || `MH-${String(order.id).padStart(6, "0")}`}</strong></div>
         </section>
 
@@ -329,7 +337,7 @@ export default function OrderTracking({ order: initialOrder, userId }: { order: 
               <p className="trackingPaymentNote">{paymentNote(order)}</p>
             </section>
             {cancellable && !editing && <button ref={cancelTriggerRef} className="cancelOrderButton" type="button" onClick={() => { setCancelError(""); setCancelDialogOpen(true); }}>Cancel this order</button>}
-            <Link className="backToMarket" href="/dashboard/customer">← Return to marketplace</Link>
+            <Link className="backToMarket" href={homeHref}>{isStaffView ? "← Return to order queue" : "← Return to marketplace"}</Link>
           </aside>
         </div>
       </div>
@@ -348,7 +356,7 @@ export default function OrderTracking({ order: initialOrder, userId }: { order: 
           <p className="cancelDialogFootnote">You can close this window and continue tracking your order.</p>
         </section>
       </div>}
-      <footer className="marketFooter"><Link className="marketBrand" href="/dashboard/customer"><span>Market</span>Hub</Link><p>Everyday finds, all in one place.</p></footer>
+      <footer className="marketFooter"><Link className="marketBrand" href={homeHref}><span>Market</span>Hub</Link><p>Everyday finds, all in one place.</p></footer>
     </main>
   );
 }

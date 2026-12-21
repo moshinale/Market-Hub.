@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { Product } from "@/types/product";
 import { formatDate } from "@/lib/date-format";
 import { shouldOptimizeProductImage } from "@/lib/image-optimization";
+import { canBuyProduct, getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import { useAuth } from "@/app/components/AuthContext";
 
 type CartLine = Product & { quantity: number };
@@ -207,7 +208,12 @@ export default function MarketplaceDashboard({
       ...current,
       [product.id]: {
         ...product,
-        quantity: Math.min((current[product.id]?.quantity ?? 0) + 1, product.stock, 99),
+        // The first click adds the minimum order; later clicks add one more.
+        quantity: Math.min(
+          Math.max((current[product.id]?.quantity ?? 0) + 1, getMinimumQuantity(product)),
+          product.stock,
+          MAX_ORDER_QUANTITY,
+        ),
       },
     }));
     setCartAnnouncement(`${product.title} added to cart.`);
@@ -220,13 +226,15 @@ export default function MarketplaceDashboard({
     setCart((current) => {
       const line = current[productId];
       if (!line) return current;
-      const quantity = line.quantity + delta;
+      const minimum = getMinimumQuantity(line);
+      // A cart saved before minimums were enforced jumps up to the minimum on the next increase.
+      const quantity = delta > 0 ? Math.max(line.quantity + delta, minimum) : line.quantity + delta;
       if (quantity <= 0) {
         const next = { ...current };
         delete next[productId];
         return next;
       }
-      return { ...current, [productId]: { ...line, quantity: Math.min(quantity, 99) } };
+      return { ...current, [productId]: { ...line, quantity: Math.min(quantity, MAX_ORDER_QUANTITY) } };
     });
   }
 
@@ -406,9 +414,10 @@ export default function MarketplaceDashboard({
                       <strong>{formatPrice(salePrice(product))}</strong>
                       {product.discountPercentage > 0 && <del>{formatPrice(product.price)}</del>}
                     </div>
+                    {getMinimumQuantity(product) > 1 && <p className="marketMinimumOrder">Minimum order: {getMinimumQuantity(product)}</p>}
                     <Link className="detailsLink" href={`/products/${product.id}`}>View product details <span aria-hidden="true">→</span></Link>
-                    <button className="addCartButton" type="button" onClick={() => addToCart(product)} disabled={product.stock < 1}>
-                      {product.stock < 1 ? "Out of stock" : "Add to cart"} <span aria-hidden="true">{product.stock < 1 ? "–" : "＋"}</span>
+                    <button className="addCartButton" type="button" onClick={() => addToCart(product)} disabled={!canBuyProduct(product)}>
+                      {canBuyProduct(product) ? "Add to cart" : product.stock < 1 ? "Out of stock" : "Not enough stock"} <span aria-hidden="true">{canBuyProduct(product) ? "＋" : "–"}</span>
                     </button>
                   </div>
                 </article>
@@ -454,11 +463,12 @@ export default function MarketplaceDashboard({
                       <Image src={line.thumbnail} alt="" width={72} height={72} unoptimized={!shouldOptimizeProductImage(line.thumbnail)} />
                       <div className="cartItemInfo"><h3>{line.title}</h3><strong>{formatPrice(salePrice(line))}</strong>
                         <div className="quantityControl" aria-label={`Quantity for ${line.title}`}>
-                          <button type="button" aria-label={`Decrease quantity of ${line.title}`} onClick={() => changeQuantity(line.id, -1)}>−</button>
+                          <button type="button" aria-label={`Decrease quantity of ${line.title}`} onClick={() => changeQuantity(line.id, -1)} disabled={getMinimumQuantity(line) > 1 && line.quantity <= getMinimumQuantity(line)}>−</button>
                           <span>{line.quantity}</span>
                           <button type="button" aria-label={`Increase quantity of ${line.title}`} onClick={() => changeQuantity(line.id, 1)}>+</button>
                           <button className="removeCartItem" type="button" aria-label={`Remove ${line.title} from cart`} onClick={() => removeFromCart(line.id)}>Remove</button>
                         </div>
+                        {getMinimumQuantity(line) > 1 && <small className="marketMinimumOrder">Minimum order: {getMinimumQuantity(line)}</small>}
                       </div>
                     </li>
                   ))}

@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import type { Product } from "@/types/product";
 import { shouldOptimizeProductImage } from "@/lib/image-optimization";
+import { MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 
 type ManagedProduct = Product & { isActive: boolean };
 type ProductForm = {
@@ -16,6 +16,7 @@ type ProductForm = {
   sku: string;
   price: string;
   discountPercentage: string;
+  minimumOrderQuantity: string;
   thumbnail: string;
   imagesText: string;
   shippingInformation: string;
@@ -32,6 +33,7 @@ const emptyForm: ProductForm = {
   sku: "",
   price: "",
   discountPercentage: "0",
+  minimumOrderQuantity: "1",
   thumbnail: "",
   imagesText: "",
   shippingInformation: "",
@@ -49,6 +51,7 @@ function productToForm(product: ManagedProduct): ProductForm {
     sku: product.sku ?? "",
     price: String(product.price),
     discountPercentage: String(product.discountPercentage),
+    minimumOrderQuantity: String(product.minimumOrderQuantity ?? 1),
     thumbnail: product.thumbnail,
     imagesText: (product.images ?? []).join("\n"),
     shippingInformation: product.shippingInformation ?? "",
@@ -64,6 +67,7 @@ function formToPayload(form: ProductForm) {
     ...fields,
     price: Number(form.price),
     discountPercentage: Number(form.discountPercentage),
+    minimumOrderQuantity: Number(form.minimumOrderQuantity),
     images: imagesText.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
   };
 }
@@ -341,6 +345,7 @@ export default function AdminProducts({ initialProducts }: { initialProducts: Ma
             <label>SKU <span>Optional, must be unique</span><input maxLength={64} value={form.sku} onChange={(event) => setForm((current) => ({ ...current, sku: event.target.value }))} /></label>
             <label>Price (USD)<input type="number" min="0.01" max="1000000" step="0.01" required value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} /></label>
             <label>Discount (%)<input type="number" min="0" max="100" step="0.1" required value={form.discountPercentage} onChange={(event) => setForm((current) => ({ ...current, discountPercentage: event.target.value }))} /></label>
+            <label>Minimum order quantity<input type="number" min="1" max={MAX_ORDER_QUANTITY} step="1" required value={form.minimumOrderQuantity} onChange={(event) => setForm((current) => ({ ...current, minimumOrderQuantity: event.target.value }))} /></label>
             <label className="adminProductWideField">Description<textarea required minLength={5} maxLength={2000} rows={3} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></label>
             <label className="adminProductWideField" htmlFor="product-main-image">Main product image<input id="product-main-image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="product-image-help" required={!form.thumbnail} disabled={busy || uploadingImage} onChange={(event) => void uploadMainImage(event)} /><small id="product-image-help">Choose a JPEG, PNG, WebP, or GIF image, up to 5 MB. The upload is saved with the store.</small></label>
             {form.thumbnail && <div className="adminProductImagePreview"><span>Current main image</span><Image src={form.thumbnail} alt={form.title ? `Preview of ${form.title}` : "Product image preview"} width={88} height={88} unoptimized={!shouldOptimizeProductImage(form.thumbnail)} /></div>}

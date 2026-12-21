@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -10,7 +11,7 @@ export const orderInputSchema = z.object({
   paymentMethod: z.enum(["cod", "card", "card_demo"]),
   items: z.array(z.object({
     productId: z.coerce.number().int().positive(),
-    quantity: z.coerce.number().int().min(1).max(99),
+    quantity: z.coerce.number().int().min(1).max(MAX_ORDER_QUANTITY),
   })).min(1).max(50),
 }).superRefine((value, context) => {
   const ids = value.items.map((item) => item.productId);
@@ -36,6 +37,7 @@ export type PricedOrderItem = {
 export async function getPricedOrderItems(
   requested: Array<{ productId: number; quantity: number }>,
   database: ProductTransaction = prisma,
+  alreadyOrdered: Map<number, number> = new Map(),
 ): Promise<PricedOrderItem[]> {
   const products = await database.product.findMany({
     where: {
@@ -48,6 +50,12 @@ export async function getPricedOrderItems(
   return requested.map(({ productId, quantity }) => {
     const product = productsById.get(productId);
     if (!product) throw new ProductServiceError("A product is no longer available.");
+
+    // An older order may keep a quantity from before minimums were enforced, but cannot change to one.
+    const minimum = getMinimumQuantity(product);
+    if (quantity < minimum && alreadyOrdered.get(productId) !== quantity) {
+      throw new ProductServiceError(`${product.title} has a minimum order of ${minimum}.`);
+    }
 
     const unitPrice = Math.round(product.price * (1 - product.discountPercentage / 100) * 100) / 100;
     return { productId, title: product.title, unitPrice, quantity, thumbnail: product.thumbnail };

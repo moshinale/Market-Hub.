@@ -27,6 +27,14 @@ const nextStep: Record<string, { status: string; label: string }> = {
   shipped: { status: "delivered", label: "Mark as delivered" },
 };
 
+const isPaidCard = (order: FulfillmentOrder) => order.paymentMethod === "card" && order.paymentStatus === "paid";
+
+function paymentLabel(order: FulfillmentOrder) {
+  if (order.paymentMethod === "card") return `Card · ${order.paymentStatus.replaceAll("_", " ")}`;
+  if (order.paymentMethod === "cod") return `Cash on delivery${order.paymentStatus === "paid" ? " · paid" : ""}`;
+  return "Card · demo";
+}
+
 export default function StaffOrders({ embedded = false }: { embedded?: boolean } = {}) {
   const [orders, setOrders] = useState<FulfillmentOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,6 +73,9 @@ export default function StaffOrders({ embedded = false }: { embedded?: boolean }
   }, [loadOrders, search]);
 
   async function updateStatus(order: FulfillmentOrder, status: string) {
+    if (status === "cancelled" && !window.confirm(isPaidCard(order)
+      ? `Cancel order #${order.id} and refund the customer’s card? This cannot be undone.`
+      : `Cancel order #${order.id}? This cannot be undone.`)) return;
     setBusyId(order.id);
     setMessage("");
     try {
@@ -78,7 +89,8 @@ export default function StaffOrders({ embedded = false }: { embedded?: boolean }
         setMessage(data.error || "Could not update this order.");
         return;
       }
-      setOrders((current) => current.map((item) => item.id === order.id ? { ...item, status: data.order.status } : item));
+      setOrders((current) => current.map((item) => item.id === order.id ? { ...item, status: data.order.status, paymentStatus: data.order.paymentStatus } : item));
+      if (data.order.paymentStatus === "refund_failed") setMessage(`Order #${order.id} is cancelled, but Stripe could not complete the refund. Refund it from the Stripe dashboard.`);
     } catch {
       setMessage("Could not reach the server. Please try again.");
     } finally {
@@ -101,11 +113,11 @@ export default function StaffOrders({ embedded = false }: { embedded?: boolean }
         {loading ? <p className="staffOrdersEmpty" role="status">{search.trim() ? "Searching orders…" : "Loading orders…"}</p> : orders.length === 0 ? <p className="staffOrdersEmpty">{message ? "Orders could not be loaded. Select Refresh to try again." : search.trim() ? "No orders match that order number or email." : "No customer orders yet."}</p> : <div className="staffOrderList" aria-live="polite">
           {orders.map((order) => <article className="staffOrderCard" key={order.id}>
             <div className="staffOrderCardHead"><div><p className="marketEyebrow">{order.trackingCode || `ORDER ${order.id}`}</p><h2>Order #{order.id}</h2><span>{formatDateTime(order.createdAt)}</span></div><span className={`orderStatus status-${order.status}`}>{order.status}</span></div>
-            <div className="staffOrderDetails"><div><b>Customer</b><span>{order.user.name}</span><small>{order.user.email}</small></div><div><b>Deliver to</b><span>{order.shippingName}</span><small>{order.shippingAddress}, {order.shippingCity}</small></div><div><b>Payment</b><span>{order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod === "card" ? `Card · ${order.paymentStatus}` : "Card · demo"}</span><small>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(order.total)}</small></div></div>
+            <div className="staffOrderDetails"><div><b>Customer</b><span>{order.user.name}</span><small>{order.user.email}</small></div><div><b>Deliver to</b><span>{order.shippingName}</span><small>{order.shippingAddress}, {order.shippingCity}</small></div><div><b>Payment</b><span>{paymentLabel(order)}</span><small>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(order.total)}</small></div></div>
             <ul className="staffOrderItems">{order.items.map((item) => <li key={item.id}><ResilientProductImage sources={[item.thumbnail]} alt={item.title} width={44} height={44} /><span>{item.title} × {item.quantity}</span></li>)}</ul>
             <div className="staffOrderActions">
               {nextStep[order.status] && <button type="button" onClick={() => updateStatus(order, nextStep[order.status].status)} disabled={busyId === order.id}>{busyId === order.id ? "Updating…" : nextStep[order.status].label}</button>}
-              {["placed", "confirmed", "processing"].includes(order.status) && !(order.paymentMethod === "card" && order.paymentStatus === "paid") && <button className="staffCancelOrder" type="button" onClick={() => updateStatus(order, "cancelled")} disabled={busyId === order.id}>Cancel order</button>}
+              {["placed", "confirmed", "processing"].includes(order.status) && <button className="staffCancelOrder" type="button" onClick={() => updateStatus(order, "cancelled")} disabled={busyId === order.id}>{isPaidCard(order) ? "Cancel and refund" : "Cancel order"}</button>}
               <Link href={`/orders/${order.id}`}>Open tracking page →</Link>
             </div>
           </article>)}

@@ -31,7 +31,7 @@ function pageTitle(pathname: string) {
   if (pathname.startsWith("/dashboard/admin/inventory")) return "Inventory";
   if (pathname.startsWith("/dashboard/admin/orders")) return "Customer orders";
   if (pathname.startsWith("/dashboard/admin/account")) return "Account details";
-  if (pathname.startsWith("/dashboard/admin/team")) return "Administrator accounts";
+  if (pathname.startsWith("/dashboard/admin/team")) return "Team accounts";
   return "Overview";
 }
 
@@ -48,7 +48,7 @@ export default function AdminShell({ adminName, children }: { adminName: string;
     { href: "/dashboard/admin/products", label: "Products", icon: "products" as const },
     { href: "/dashboard/admin/inventory", label: "Inventory", icon: "store" as const },
     { href: "/dashboard/admin/orders", label: "Customer orders", icon: "orders" as const },
-    { href: "/dashboard/admin/team", label: "Administrators", icon: "users" as const },
+    { href: "/dashboard/admin/team", label: "Team", icon: "users" as const },
   ];
 
   return (

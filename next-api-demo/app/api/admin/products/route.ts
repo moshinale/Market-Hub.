@@ -31,7 +31,6 @@ export async function POST(request: Request) {
       data: {
         ...toProductWriteData(result.data),
         rating: 0,
-        minimumOrderQuantity: 1,
         reviewsJson: "[]",
       },
     });

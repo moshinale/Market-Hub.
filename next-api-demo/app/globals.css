@@ -512,6 +512,9 @@ li button:last-of-type {
 .marketPriceRow { display: flex; align-items: baseline; gap: 8px; margin: 11px 0; }
 .marketPriceRow strong { color: #1f2a37; font-size: 21px; }
 .marketPriceRow del { color: #858e97; font-size: 12px; }
+.marketMinimumOrder { margin: 0 0 8px; color: #5f6b76; font-size: 12px; }
+:root[data-theme="dark"] .marketMinimumOrder { color: var(--theme-muted); }
+.quantityControl button:disabled { cursor: not-allowed; opacity: .4; }
 .addCartButton { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; background: #fff2e6; color: #b95016; font-size: 13px; font-weight: 700; }
 .addCartButton:hover { background: #ff9a43; color: white; }
 .addCartButton span { font-size: 18px; line-height: 1; }
@@ -1422,6 +1425,8 @@ li button:last-of-type {
 .adminProductForm > label { display: grid; align-content: start; gap: 7px; color: #394852; font-size: 12px; font-weight: 700; }
 .adminProductForm > label > span { display: inline; color: #8b969d; font-size: 10px; font-weight: 500; }
 .adminProductForm input:not([type="checkbox"]), .adminProductForm textarea, .adminProductSearch input { width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #24323b; font: inherit; font-size: 13px; }
+.adminProductForm select { width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #24323b; font: inherit; font-weight: 400; }
+:root[data-theme="dark"] .adminProductForm select { border-color: var(--theme-border); background: var(--theme-surface); color: var(--theme-text); }
 .adminProductForm input[type="file"] { min-height: 50px; padding: 8px; background: #fafbfb; cursor: pointer; }
 .adminProductForm textarea { min-height: 78px; resize: vertical; }
 .adminProductForm input:focus, .adminProductForm textarea:focus, .adminProductSearch input:focus { border-color: #d77b45; outline: 3px solid #d77b4526; }

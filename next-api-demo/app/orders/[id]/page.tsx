@@ -1,16 +1,20 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import OrderTracking from "@/app/components/OrderTracking";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/session";
+import { isTeamRole } from "@/lib/roles";
+import { getCurrentUser } from "@/lib/session";
 
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
-  const user = await requireRole("customer");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  // Staff open orders from their queue in a read-only view; customers only see their own.
+  const isTeamMember = isTeamRole(user.role);
   const { id: idText } = await params;
   const id = Number(idText);
   if (!/^\d+$/.test(idText) || !Number.isSafeInteger(id) || id < 1) notFound();
 
   const order = await prisma.order.findFirst({
-    where: { id, userId: user.id },
+    where: isTeamMember ? { id } : { id, userId: user.id },
     include: { items: true },
   });
   if (!order) notFound();
@@ -28,7 +32,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
     }
   }));
 
-  return <OrderTracking userId={user.id} order={{
+  return <OrderTracking userId={user.id} staffHomeHref={isTeamMember ? `/dashboard/${user.role}/orders` : undefined} order={{
     ...order,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({

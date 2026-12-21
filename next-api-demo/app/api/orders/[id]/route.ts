@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isTeamRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 import {
   getOrderTotal,
@@ -28,8 +29,9 @@ export async function GET(_request: Request, context: RouteContext<"/api/orders/
   const id = parseId(idText);
   if (!id) return Response.json({ error: "A valid order ID is required." }, { status: 400 });
 
+  // Staff can read any order; customers can only read their own.
   const order = await prisma.order.findFirst({
-    where: { id, userId: user.id },
+    where: isTeamRole(user.role) ? { id } : { id, userId: user.id },
     include: { items: true },
   });
   if (!order) return Response.json({ error: "Order not found." }, { status: 404 });
@@ -97,7 +99,8 @@ export async function PATCH(request: Request, context: RouteContext<"/api/orders
       const activeIds = new Set(activeProducts.map((product) => product.id));
       const activePricedItems = await getPricedOrderItems(
         result.data.items.filter((item) => activeIds.has(item.productId)),
-        transaction
+        transaction,
+        new Map(order.items.map((item) => [item.productId, item.quantity]))
       );
       const activePricesById = new Map(activePricedItems.map((item) => [item.productId, item]));
       const pricedItems = result.data.items.map((requestedItem) => {

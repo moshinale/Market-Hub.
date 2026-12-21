@@ -1,15 +1,8 @@
-import MarketplaceDashboard from "@/app/components/MarketplaceDashboard";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/session";
-import { loadMarketplaceProducts } from "@/lib/products";
 
+// /shop is a short link to the one real storefront, so checkout options never differ between them.
 export default async function ShopPage() {
-  const user = await requireRole("customer");
-  const { products, error } = await loadMarketplaceProducts();
-
-  return (
-    <MarketplaceDashboard
-      user={{ id: user.id, name: user.name }}
-      initialProducts={products}
-      initialProductError={error} cardPaymentsEnabled={false} savedAddresses={[]}    />
-  );
+  await requireRole("customer");
+  redirect("/dashboard/customer");
 }

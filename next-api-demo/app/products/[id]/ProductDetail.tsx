@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatDate } from "@/lib/date-format";
 import { shouldOptimizeProductImage } from "@/lib/image-optimization";
+import { canBuyProduct, getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -46,13 +47,15 @@ const currentPrice = (product: ProductDetailData) =>
   Math.round(product.price * (1 - product.discountPercentage / 100) * 100) / 100;
 
 export default function ProductDetail({ product, user }: { product: ProductDetailData; user: User }) {
-  const [quantity, setQuantity] = useState("1");
+  const minQuantity = getMinimumQuantity(product);
+  const available = canBuyProduct(product);
+  const [quantity, setQuantity] = useState(String(minQuantity));
   const [activeImage, setActiveImage] = useState(product.thumbnail);
   const [cartCount, setCartCount] = useState(0);
   const [notice, setNotice] = useState("");
   const storageKey = `markethub-cart-${user.id}`;
   const images = Array.from(new Set([product.thumbnail, ...(product.images ?? [])]));
-  const maxQuantity = Math.min(Math.max(0, product.stock), 99);
+  const maxQuantity = Math.min(Math.max(0, product.stock), MAX_ORDER_QUANTITY);
 
   useEffect(() => {
     let active = true;
@@ -76,8 +79,8 @@ export default function ProductDetail({ product, user }: { product: ProductDetai
   function addToCart(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedQuantity = Number(quantity);
-    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1 || parsedQuantity > maxQuantity) {
-      setNotice(`Choose a whole number from 1 to ${maxQuantity}.`);
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < minQuantity || parsedQuantity > maxQuantity) {
+      setNotice(`Choose a whole number from ${minQuantity} to ${maxQuantity}.`);
       return;
     }
 
@@ -88,7 +91,7 @@ export default function ProductDetail({ product, user }: { product: ProductDetai
       const existing = lines.find((line) => line.id === product.id);
       const updated = existing
         ? lines.map((line) => line.id === product.id
-          ? { ...product, quantity: Math.min(line.quantity + parsedQuantity, maxQuantity, 99) }
+          ? { ...product, quantity: Math.min(line.quantity + parsedQuantity, maxQuantity) }
           : line)
         : [...lines, { ...product, quantity: parsedQuantity }];
       const updatedCount = updated.reduce((sum, line) => sum + line.quantity, 0);
@@ -143,8 +146,8 @@ export default function ProductDetail({ product, user }: { product: ProductDetai
               <small>Sample catalog price · USD</small>
             </div>
 
-            <div className={`stockStatus ${maxQuantity > 0 ? "inStock" : "outOfStock"}`}>
-              <span aria-hidden="true">●</span> {maxQuantity > 0 ? `${product.availabilityStatus || "In stock"} · ${product.stock} available` : "Currently unavailable"}
+            <div className={`stockStatus ${available ? "inStock" : "outOfStock"}`}>
+              <span aria-hidden="true">●</span> {available ? `${product.availabilityStatus || "In stock"} · ${product.stock} available` : "Currently unavailable"}
             </div>
 
             <form className="detailAddForm" onSubmit={addToCart}>
@@ -152,17 +155,17 @@ export default function ProductDetail({ product, user }: { product: ProductDetai
               <input
                 id="product-quantity"
                 type="number"
-                min={maxQuantity > 0 ? 1 : undefined}
-                max={maxQuantity > 0 ? maxQuantity : undefined}
+                min={available ? minQuantity : undefined}
+                max={available ? maxQuantity : undefined}
                 step={1}
                 inputMode="numeric"
                 value={quantity}
                 onChange={(event) => { setQuantity(event.target.value); setNotice(""); }}
-                disabled={maxQuantity === 0}
+                disabled={!available}
                 required
               />
-              <small>{maxQuantity > 0 ? `Choose 1 to ${maxQuantity} items.` : "This product is out of stock."}</small>
-              <button className="detailAddButton" type="submit" disabled={maxQuantity === 0}>Add to cart</button>
+              <small>{available ? `Choose ${minQuantity} to ${maxQuantity} items.` : product.stock > 0 ? `Only ${product.stock} left, which is below the minimum order of ${minQuantity}.` : "This product is out of stock."}</small>
+              <button className="detailAddButton" type="submit" disabled={!available}>Add to cart</button>
             </form>
             {notice && <p className="cartNotice" role="status">{notice}</p>}
 

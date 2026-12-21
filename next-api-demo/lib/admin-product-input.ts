@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 
 const imageUrl = z.string().trim().min(1).refine((value) => {
   if (value.startsWith("/") && !value.startsWith("//") && !value.split("/").includes("..")) return true;
@@ -18,6 +19,7 @@ const productFields = {
   sku: z.string().trim().max(64).transform((value) => value || null).optional(),
   price: z.coerce.number().finite().min(0.01).max(1_000_000),
   discountPercentage: z.coerce.number().finite().min(0).max(100),
+  minimumOrderQuantity: z.coerce.number().int().min(1).max(MAX_ORDER_QUANTITY),
   thumbnail: imageUrl,
   images: z.array(imageUrl).max(10),
   shippingInformation: z.string().trim().max(300).transform((value) => value || null).optional(),
@@ -31,6 +33,7 @@ export const adminProductInputSchema = z.object({
   ...productFields,
   images: productFields.images.default([]),
   isActive: productFields.isActive.default(true),
+  minimumOrderQuantity: productFields.minimumOrderQuantity.default(1),
   stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
 

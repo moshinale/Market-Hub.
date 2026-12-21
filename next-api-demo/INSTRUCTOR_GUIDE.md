@@ -25,7 +25,13 @@ Use this as a quick map while opening the code. The comments added to the main h
 - Order items keep a title, price, and image snapshot. Later catalog edits therefore do not rewrite old receipts.
 - Cash-on-delivery orders are created as placed. Card orders start as awaiting payment and redirect to Stripe-hosted Checkout.
 - `app/api/payments/stripe/webhook/route.ts` checks Stripe's signature, verifies the order and amount, and only then marks payment as paid. The browser's return page is not treated as proof of payment.
-- Staff order handlers allow only the next valid fulfillment status and send shipped/delivered notices when email is configured.
+- Staff order handlers allow only the next valid fulfillment status and send shipped/delivered notices when email is configured. Delivering a cash order also marks it paid.
+- `lib/order-cancellation.ts` is shared by customers and staff. It claims the order, asks Stripe for a refund when the card was charged, and only then returns the stock. If Stripe rejects the request, the order goes back to its previous status.
+
+## Automated tests
+
+- `npm run test` runs the real API handlers against a temporary SQLite database built from `prisma/migrations`. Stripe calls are replaced with fake responses.
+- GitHub Actions runs lint, type checks, tests, and a production build on every push to `main` and every pull request.
 
 ## Deployment
 
