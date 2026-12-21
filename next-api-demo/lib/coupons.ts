@@ -17,6 +17,27 @@ export function getCouponDiscount(coupon: Pick<Coupon, "code" | "type" | "value"
   return Math.round(Math.min(amount, subtotal) * 100) / 100;
 }
 
+function getCouponStatus(coupon: Coupon, now: Date) {
+  if (!coupon.isActive) return "Off";
+  if (coupon.expiresAt && coupon.expiresAt <= now) return "Expired";
+  if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) return "Used up";
+  return "Active";
+}
+
+// Every coupon for the admin page, with its status worked out by the server's clock.
+export async function getCoupons() {
+  const now = new Date();
+  const coupons = await prisma.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }] });
+  return coupons.map((coupon) => ({
+    id: coupon.id, code: coupon.code, type: coupon.type, value: coupon.value, minimumSubtotal: coupon.minimumSubtotal,
+    maxUses: coupon.maxUses, usedCount: coupon.usedCount, isActive: coupon.isActive,
+    // expiresAt is the start of the next day, so step back to show the last day it works.
+    lastDay: coupon.expiresAt && new Date(coupon.expiresAt.getTime() - 1).toISOString(),
+    status: getCouponStatus(coupon, now),
+  }));
+}
+export type AdminCoupon = Awaited<ReturnType<typeof getCoupons>>[number];
+
 // Check a code for one customer without using it up.
 export async function findUsableCoupon(code: string, userId: number, database: CouponDatabase = prisma) {
   const coupon = await database.coupon.findUnique({ where: { code: normalizeCouponCode(code) } });

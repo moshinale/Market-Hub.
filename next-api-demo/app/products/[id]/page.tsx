@@ -4,8 +4,11 @@ import { cache } from "react";
 import ProductDetail from "@/app/products/[id]/ProductDetail";
 import { prisma } from "@/lib/prisma";
 import { getActiveProductById } from "@/lib/products";
+import { wishlistQuery } from "@/lib/queries";
 import { getReviews, hasReceivedProduct } from "@/lib/reviews";
+import { createServerCache, WithServerCache } from "@/lib/server-cache";
 import { getCurrentUser } from "@/lib/session";
+import { getWishlistIds } from "@/lib/wishlist";
 
 // Archived and unknown products are not available on the public page.
 // cache() lets the page and its metadata share one database read.
@@ -22,21 +25,24 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
 
   const user = await getCurrentUser();
   const customerId = user?.role === "customer" ? user.id : null;
-  const [reviews, canReview, ownReview, wishlistItem] = await Promise.all([
+  const [reviews, canReview, ownReview, wishlistIds] = await Promise.all([
     getReviews(product.id),
     customerId ? hasReceivedProduct(customerId, product.id) : false,
     customerId ? prisma.review.findUnique({ where: { productId_userId: { productId: product.id, userId: customerId } }, select: { id: true, rating: true, comment: true } }) : null,
-    customerId ? prisma.wishlistItem.findUnique({ where: { userId_productId: { userId: customerId, productId: product.id } } }) : null,
+    customerId ? getWishlistIds(customerId) : [],
   ]);
 
+  const cache = createServerCache();
+  if (customerId) cache.setQueryData(wishlistQuery(customerId).queryKey, wishlistIds);
   return (
-    <ProductDetail
-      product={product}
-      user={user && { id: user.id, name: user.name, role: user.role }}
-      reviews={reviews}
-      canReview={canReview}
-      ownReview={ownReview}
-      savedToWishlist={Boolean(wishlistItem)}
-    />
+    <WithServerCache cache={cache}>
+      <ProductDetail
+        product={product}
+        user={user && { id: user.id, name: user.name, role: user.role }}
+        reviews={reviews}
+        canReview={canReview}
+        ownReview={ownReview}
+      />
+    </WithServerCache>
   );
 }

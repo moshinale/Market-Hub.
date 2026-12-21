@@ -577,6 +577,7 @@ li button:last-of-type {
 .checkoutForm { display: grid; gap: 9px; }
 .checkoutForm label { margin-top: 5px; color: #3b4652; font-size: 12px; font-weight: 700; }
 .checkoutForm input { width: 100%; padding: 11px 12px; background: white; }
+.checkoutForm > label :is(input, select) { margin-top: 7px; }
 .checkoutForm select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #d9dee3; border-radius: 8px; background: white; color: #303d47; font: inherit; font-size: 13px; }
 .checkoutAddressLink { width: fit-content; margin-top: -3px; color: #b85122; font-size: 11px; font-weight: 750; text-decoration: none; }
 .checkoutTotal { display: flex; justify-content: space-between; margin-top: 11px; padding-top: 15px; border-top: 1px solid #e7eaed; color: #414c58; font-size: 13px; }
@@ -1409,6 +1410,7 @@ li button:last-of-type {
 .adminProductSearch select, .adminInventoryQuantity { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #24323b; font: inherit; font-size: 12px; }
 .adminInventoryQuantity { min-width: 112px; }
 .adminInventorySaveButton { min-height: 35px; padding: 0 13px; border: 0; border-radius: 8px; background: #c65d25; color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+.adminInventorySaveButton:hover { background: #c65d25; }
 .adminInventorySaveButton:hover:not(:disabled) { background: #aa4d1e; }
 .adminInventorySaveButton:disabled { cursor: not-allowed; opacity: .48; }
 .adminInventoryAddLink { display: inline-flex; min-height: 40px; align-items: center; padding: 0 14px; border: 1px solid #e6cbb9; border-radius: 9px; background: #fff8f2; color: #a84d20; font-size: 12px; font-weight: 800; text-decoration: none; }
@@ -1780,11 +1782,12 @@ li button:last-of-type {
 .adminTeamYou { color: #66737b; font-size: 12px; }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 22px; font-size: 13px; }
 .pagination b { color: #394650; }
-.pagination a { padding: 9px 13px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #a14b1b; font-weight: 700; text-decoration: none; }
-.pagination a:hover { border-color: #c98051; }
+.pagination :is(a, button) { padding: 9px 13px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #a14b1b; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.pagination :is(a:hover, button:hover:not(:disabled)) { border-color: #c98051; }
+.pagination button:disabled { border-color: transparent; background: none; color: #98a2a9; cursor: not-allowed; }
 .pagination span { padding: 9px 13px; color: #98a2a9; }
 
-:root[data-theme="dark"] :is(.analyticsRanges a, .pagination a, .revenueChartTooltip) { border-color: var(--theme-border); background: var(--theme-raised); color: var(--theme-text); }
+:root[data-theme="dark"] :is(.analyticsRanges a, .pagination a, .pagination button:not(:disabled), .revenueChartTooltip) { border-color: var(--theme-border); background: var(--theme-raised); color: var(--theme-text); }
 :root[data-theme="dark"] .analyticsRanges a.selected { border-color: #ef9458; background: #3b2b22; color: #ffc18f; }
 :root[data-theme="dark"] :is(.analyticsBarLabel, .analyticsBarValue strong, .revenueChartTooltip strong, .pagination b) { color: var(--theme-text); }
 :root[data-theme="dark"] :is(.analyticsBarValue small, .analyticsStat > span, .analyticsPending, .analyticsFootnote, .revenueChartGrid span, .revenueChartBand small, .revenueChartTooltip span, .adminTeamYou) { color: var(--theme-muted); }
@@ -1866,3 +1869,21 @@ a.marketTextButton { font-size: 13px; text-decoration: none; }
 :root[data-theme="dark"] .addCartButton { background: #3a2a20; color: #ffb27a; }
 :root[data-theme="dark"] .addCartButton span { color: inherit; }
 :root[data-theme="dark"] .addCartButton:enabled:hover { background: #ff9a43; color: #1b242b; }
+
+/* Sortable admin tables and form messages. */
+.tableSortButton { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.tableSortButton:hover { background: none; }
+.tableSortButton > span { color: #a7b0b6; font-size: 9px; }
+.tableSortButton:hover, th[aria-sort] .tableSortButton > span { color: #b8531f; }
+.adminProductTableWrap[aria-busy="true"], .staffOrderList[aria-busy="true"] { opacity: .55; }
+.adminStockEditor { display: flex; align-items: center; gap: 8px; }
+.adminStockEditor .adminInventoryQuantity { max-width: 130px; }
+label .fieldError.fieldError { display: block; margin-top: 5px; color: #b3261e; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+form :is(input, select, textarea)[aria-invalid="true"][aria-invalid] { border-color: #b3261e; }
+:root[data-theme="dark"] form label .fieldError.fieldError { color: #ff9c92; }
+:root[data-theme="dark"] form :is(input, select, textarea)[aria-invalid="true"][aria-invalid] { border-color: #ff9c92; }
+:root[data-theme="dark"] :is(.tableSortButton:hover, th[aria-sort] .tableSortButton > span) { color: #efa26d; }
+
+/* Development only: keep the TanStack button above the theme switch instead of under it. */
+.tsqd-parent-container .tsqd-open-btn-container { bottom: 72px; }
+:root[data-theme="dark"] .adminProductForm > label { color: #c3cdd4; }

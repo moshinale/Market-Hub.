@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 
-const imageUrl = z.string().trim().min(1).refine((value) => {
+const imageUrl = z.string().trim().min(1, "Choose an image.").refine((value) => {
   if (value.startsWith("/") && !value.startsWith("//") && !value.split("/").includes("..")) return true;
   try {
     const protocol = new URL(value).protocol;
@@ -12,14 +12,14 @@ const imageUrl = z.string().trim().min(1).refine((value) => {
 }, "Use an http/https image URL or a path to an image inside public/.");
 
 const productFields = {
-  title: z.string().trim().min(2).max(120),
-  description: z.string().trim().min(5).max(2_000),
-  category: z.string().trim().min(2).max(80),
+  title: z.string().trim().min(2, "Enter a product name with at least 2 characters.").max(120, "Use at most 120 characters."),
+  description: z.string().trim().min(5, "Describe the product in at least 5 characters.").max(2_000, "Use at most 2,000 characters."),
+  category: z.string().trim().min(2, "Enter a category.").max(80, "Use at most 80 characters."),
   brand: z.string().trim().max(100).transform((value) => value || null).optional(),
   sku: z.string().trim().max(64).transform((value) => value || null).optional(),
-  price: z.coerce.number().finite().min(0.01).max(1_000_000),
-  discountPercentage: z.coerce.number().finite().min(0).max(100),
-  minimumOrderQuantity: z.coerce.number().int().min(1).max(MAX_ORDER_QUANTITY),
+  price: z.coerce.number("Enter a price.").min(0.01, "Enter a price of at least $0.01.").max(1_000_000, "Enter a price of at most $1,000,000."),
+  discountPercentage: z.coerce.number("Enter a discount, or 0 for none.").min(0, "A discount cannot be below 0%.").max(100, "A discount cannot be more than 100%."),
+  minimumOrderQuantity: z.coerce.number("Enter a minimum order quantity.").int("Use a whole number.").min(1, "The minimum order must be at least 1.").max(MAX_ORDER_QUANTITY, `The minimum order cannot be more than ${MAX_ORDER_QUANTITY}.`),
   thumbnail: imageUrl,
   images: z.array(imageUrl).max(10),
   shippingInformation: z.string().trim().max(300).transform((value) => value || null).optional(),

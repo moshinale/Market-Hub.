@@ -1,22 +1,12 @@
 import AdminTeam from "@/app/components/AdminTeam";
-import { formatDate } from "@/lib/date-format";
-import { prisma } from "@/lib/prisma";
+import { teamQuery } from "@/lib/queries";
+import { createServerCache, WithServerCache } from "@/lib/server-cache";
 import { requireRole } from "@/lib/session";
+import { getTeamMembers } from "@/lib/team";
 
 export default async function AdminTeamPage() {
   const admin = await requireRole("admin");
-  const members = await prisma.user.findMany({
-    where: { role: { in: ["admin", "staff"] } },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, email: true, role: true, createdAt: true, emailVerifiedAt: true },
-  });
-
-  return <AdminTeam currentUserId={admin.id} initialMembers={members.map((member) => ({
-    id: member.id,
-    name: member.name,
-    email: member.email,
-    role: member.role,
-    createdAt: formatDate(member.createdAt),
-    emailVerified: Boolean(member.emailVerifiedAt),
-  }))} />;
+  const cache = createServerCache();
+  cache.setQueryData(teamQuery.queryKey, await getTeamMembers());
+  return <WithServerCache cache={cache}><AdminTeam currentUserId={admin.id} /></WithServerCache>;
 }

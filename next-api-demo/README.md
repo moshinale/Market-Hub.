@@ -1,6 +1,6 @@
 # MarketHub: online shop internship project
 
-A full-stack online shop built with Next.js App Router, TypeScript, Prisma 7, and SQLite.
+A full-stack online shop built with Next.js App Router, TypeScript, TanStack (Query, Table, and Form), Prisma 7, and SQLite.
 
 | Who | What they can do |
 | --- | --- |
@@ -105,6 +105,18 @@ This project uses SQLite. In production, set `DATABASE_URL` to a file on the hos
 
 Set `DATABASE_BACKUP_DIR` to a persistent backup location. The deployment command `npm run start:managed` creates a startup backup and repeats it every 24 hours; `npm run db:backup` creates one manually. The script uses SQLite's online backup API and removes generated backups older than `DATABASE_BACKUP_RETENTION_DAYS` (30 by default). Keep another copy outside the database host and practice restoring it. For multiple instances or a larger store, migrate to managed PostgreSQL and use its managed backups and point-in-time recovery; the current Prisma migration history is SQLite-specific.
 
+## TanStack
+
+| Library | Where it is used | What it does |
+| --- | --- | --- |
+| TanStack Query | Cart, wishlist, search suggestions, order tracking, staff orders, tasks, and all admin lists | Keeps server data in one shared cache, loads it again after a change, and refreshes open orders |
+| TanStack Table | Products, inventory, customers, and coupons | Sorting, searching, and paging |
+| TanStack Form | Checkout, product form, and coupon form | Form values and one error message per field |
+
+Pages load their first data on the server and send it with the page, so the browser does not ask for it twice. During development, the round TanStack button in the bottom-right corner opens the Query developer tools. Production builds leave it out.
+
+After pulling this version for the first time, run `npm.cmd install` to get the new packages. The database does not change.
+
 ## Useful commands
 
 | Command | What it does |
@@ -162,9 +174,11 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `POST /api/products/{id}/reviews` - save your own review after delivery
 - `DELETE /api/reviews/{id}` - delete your own review, or any review as an admin
 - `GET/PUT/POST /api/cart` - read or replace the signed-in customer's saved cart, or merge a guest cart into it
+- `GET /api/wishlist` - the signed-in customer's saved product IDs
 - `PUT/DELETE /api/wishlist/{productId}` - save or remove a product
 - `POST /api/coupons/check` - check a code against the cart
-- `POST /api/admin/coupons`, `PATCH /api/admin/coupons/{id}` - admin-only coupon creation, and switching a code on or off
+- `GET/POST /api/admin/coupons`, `PATCH /api/admin/coupons/{id}` - admin-only coupon list and creation, and switching a code on or off
+- `GET /api/admin/customers` - admin-only customer list with `search`, `sort`, `dir`, and `page`
 - `PATCH /api/admin/users/{id}` - admin-only role change
 - `GET /api/admin/products`, `POST /api/admin/products` - admin-only listing and product creation
 - `PATCH /api/admin/products/{id}`, `DELETE /api/admin/products/{id}` - edit or archive a product
@@ -196,6 +210,10 @@ app/api/admin/products/ Admin-only catalog API
 lib/order-checkout.ts Server-side price, minimum quantity, and stock checks
 lib/order-cancellation.ts Shared cancel, refund, and restock flow
 lib/catalog.ts       Product search, filters, sorting, and pages
+lib/queries.ts       Every TanStack Query: its cache name and how to load it
+lib/server-cache.tsx Sends data loaded on the server to the browser's cache
+app/components/DataTable.tsx Shared admin table built on TanStack Table
+app/components/form.tsx Shared form fields built on TanStack Form
 lib/coupons.ts       Coupon rules
 lib/reviews.ts       Verified-buyer reviews and product ratings
 lib/analytics.ts     Sales figures for the admin analytics page

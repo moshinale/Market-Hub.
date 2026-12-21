@@ -67,7 +67,7 @@ describe("customers", () => {
     await createOrder({ userId: customer.id, productId: product.id, quantity: 3, status: "placed" });
     await createOrder({ userId: customer.id, productId: product.id, quantity: 9, status: "cancelled", paymentStatus: "refund_failed" });
 
-    const result = await findCustomers("", 1);
+    const result = await findCustomers();
     expect(result.total).toBe(1);
     expect(result.customers[0]).toMatchObject({ id: customer.id, orderCount: 3, spent: 40 });
     expect(await getCustomer(customer.id)).toMatchObject({ orderCount: 3, spent: 40 });
@@ -76,9 +76,9 @@ describe("customers", () => {
   it("searches, splits results into pages, and hides team accounts", async () => {
     await prisma.user.createMany({ data: Array.from({ length: 25 }, (_, index) => ({ name: `Shopper ${index}`, email: `shopper${index}@example.com`, passwordHash: "x" })) });
     const admin = await createUser("admin");
-    expect(await findCustomers("", 1)).toMatchObject({ total: 25, pageCount: 2, page: 1 });
-    expect((await findCustomers("", 99)).customers).toHaveLength(5);
-    expect((await findCustomers("shopper7@", 1)).total).toBe(1);
+    expect(await findCustomers()).toMatchObject({ total: 25, pageCount: 2, page: 1 });
+    expect((await findCustomers({ page: 99 })).customers).toHaveLength(5);
+    expect((await findCustomers({ search: "shopper7@" })).total).toBe(1);
     expect(await getCustomer(admin.id)).toBeNull();
   });
 });

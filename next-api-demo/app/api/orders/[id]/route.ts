@@ -1,15 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { CouponError, getCouponDiscount } from "@/lib/coupons";
 import { getOrderTotals } from "@/lib/order-totals";
-import { hideStaffNames, orderTrackingInclude } from "@/lib/order-history";
-import { isTeamRole } from "@/lib/roles";
+import { getTrackedOrder, hideStaffNames, orderTrackingInclude } from "@/lib/order-history";
 import { getCurrentUser } from "@/lib/session";
 import {
   getPricedOrderItems,
   InsufficientStockError,
-  orderInputSchema,
   ProductServiceError,
 } from "@/lib/order-checkout";
+import { orderInputSchema } from "@/lib/order-input";
 
 export const runtime = "nodejs";
 
@@ -31,13 +30,9 @@ export async function GET(_request: Request, context: RouteContext<"/api/orders/
   const id = parseId(idText);
   if (!id) return Response.json({ error: "A valid order ID is required." }, { status: 400 });
 
-  // Staff can read any order; customers can only read their own.
-  const order = await prisma.order.findFirst({
-    where: isTeamRole(user.role) ? { id } : { id, userId: user.id },
-    include: orderTrackingInclude,
-  });
+  const order = await getTrackedOrder(id, user);
   if (!order) return Response.json({ error: "Order not found." }, { status: 404 });
-  return Response.json({ order: isTeamRole(user.role) ? order : hideStaffNames(order) });
+  return Response.json({ order });
 }
 
 export async function PATCH(request: Request, context: RouteContext<"/api/orders/[id]">) {

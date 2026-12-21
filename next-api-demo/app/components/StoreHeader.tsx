@@ -1,13 +1,15 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/app/components/AuthContext";
+import { useDebounced } from "@/app/components/useDebounced";
 import { formatPrice } from "@/lib/money";
 import { getSalePrice } from "@/lib/order-totals";
-import type { Product } from "@/types/product";
+import { productSuggestionsQuery } from "@/lib/queries";
 import type { StoreUser } from "@/types/store";
 
 type StoreHeaderProps = { user: StoreUser; cartCount: number; initialSearch?: string };
@@ -17,25 +19,12 @@ export default function StoreHeader({ user, cartCount, initialSearch = "" }: Sto
   const { logout } = useAuth();
   const [search, setSearch] = useState(initialSearch);
   const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<{ query: string; products: Product[] }>({ query: "", products: [] });
   const query = search.trim();
   const isCustomer = user?.role === "customer";
 
   // Ask the server for a few matches shortly after the customer stops typing.
-  useEffect(() => {
-    if (!open || query.length < 2) return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      fetch(`/api/products?limit=6&search=${encodeURIComponent(query)}`, { signal: controller.signal })
-        .then((response) => response.ok ? response.json() : null)
-        .then((data) => { if (data) setResults({ query, products: data.products }); })
-        .catch(() => undefined);
-    }, 180);
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [open, query]);
+  const settledQuery = useDebounced(query, 180);
+  const { data: suggestions } = useQuery({ ...productSuggestionsQuery(settledQuery), enabled: open && settledQuery.length >= 2 });
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -52,11 +41,11 @@ export default function StoreHeader({ user, cartCount, initialSearch = "" }: Sto
           <input id="store-search" type="search" placeholder="Search products, brands and more" autoComplete="off" maxLength={100} value={search} onFocus={() => setOpen(true)} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }} onChange={(event) => { setSearch(event.target.value); setOpen(true); }} />
           <button type="submit" aria-label="Search">⌕</button>
         </div>
-        {open && query.length >= 2 && results.query === query && (
+        {open && query.length >= 2 && settledQuery === query && suggestions && (
           <div className="marketSearchSuggestions">
-            {results.products.length > 0 ? (
+            {suggestions.length > 0 ? (
               <ul>
-                {results.products.map((product) => (
+                {suggestions.map((product) => (
                   <li key={product.id}>
                     <Link href={`/products/${product.id}`} onClick={() => setOpen(false)}>
                       <span>{product.title}</span>

@@ -23,10 +23,9 @@ type ProductDetailProps = {
   reviews: PublicReview[];
   canReview: boolean;
   ownReview: { id: number; rating: number; comment: string } | null;
-  savedToWishlist: boolean;
 };
 
-export default function ProductDetail({ product, user, reviews, canReview, ownReview, savedToWishlist }: ProductDetailProps) {
+export default function ProductDetail({ product, user, reviews, canReview, ownReview }: ProductDetailProps) {
   const minQuantity = getMinimumQuantity(product);
   const available = canBuyProduct(product);
   const cart = useCart(user);
@@ -65,7 +64,7 @@ export default function ProductDetail({ product, user, reviews, canReview, ownRe
           <section className="productGallery" aria-label="Product photos">
             <div className="productMainImage">
               {product.discountPercentage > 0 && <span className="discountBadge">-{Math.round(product.discountPercentage)}% today</span>}
-              <WishlistButton user={user} product={product} initialSaved={savedToWishlist} />
+              <WishlistButton user={user} product={product} />
               <Image src={activeImage} alt={product.title} width={720} height={600} priority unoptimized={!shouldOptimizeProductImage(activeImage)} />
             </div>
             {images.length > 1 && <div className="productThumbnails">

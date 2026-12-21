@@ -10,10 +10,10 @@ import {
   createTrackingCode,
   getPricedOrderItems,
   InsufficientStockError,
-  orderInputSchema,
   ProductServiceError,
   reserveProductStock,
 } from "@/lib/order-checkout";
+import { orderInputSchema } from "@/lib/order-input";
 import { getOrderTotals } from "@/lib/order-totals";
 
 export const runtime = "nodejs";

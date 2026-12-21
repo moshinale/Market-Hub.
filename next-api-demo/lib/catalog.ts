@@ -27,7 +27,7 @@ export function parseCatalogFilters(params: RawParams): CatalogFilters {
 }
 
 // Keep % and _ typed by a customer from acting as SQL wildcards.
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+export const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 function getConditions({ search, category, inStock, onSale }: CatalogFilters) {
   const conditions = [Prisma.sql`"isActive" = 1`];

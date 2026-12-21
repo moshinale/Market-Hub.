@@ -1,11 +1,12 @@
 import AdminProducts from "@/app/components/AdminProducts";
-import { toProductView } from "@/lib/products";
-import { prisma } from "@/lib/prisma";
+import { getAdminProducts } from "@/lib/products";
+import { adminProductsQuery } from "@/lib/queries";
+import { createServerCache, WithServerCache } from "@/lib/server-cache";
 import { requireRole } from "@/lib/session";
 
 export default async function AdminProductsPage() {
   await requireRole("admin");
-  const products = await prisma.product.findMany({ orderBy: [{ isActive: "desc" }, { title: "asc" }] });
-
-  return <AdminProducts initialProducts={products.map(toProductView)} />;
+  const cache = createServerCache();
+  cache.setQueryData(adminProductsQuery.queryKey, await getAdminProducts());
+  return <WithServerCache cache={cache}><AdminProducts /></WithServerCache>;
 }

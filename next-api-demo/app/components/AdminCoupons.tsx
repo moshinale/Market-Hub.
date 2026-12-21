@@ -1,61 +1,78 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { revalidateLogic } from "@tanstack/react-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import DataTable, { columnsFor, useLocalTable } from "@/app/components/DataTable";
+import { focusFirstError, useAppForm } from "@/app/components/form";
+import type { Notice } from "@/app/components/ProductForm";
+import { apiRequest } from "@/lib/api-client";
+import { couponInputSchema } from "@/lib/coupon-input";
+import type { AdminCoupon } from "@/lib/coupons";
 import { formatDate } from "@/lib/date-format";
+import { getFieldErrors, toNumber, toOptionalNumber } from "@/lib/form-errors";
 import { formatPrice } from "@/lib/money";
+import { couponsQuery } from "@/lib/queries";
 
-type Coupon = {
-  id: number; code: string; type: string; value: number; minimumSubtotal: number;
-  maxUses: number | null; usedCount: number; expiresAt: Date | null; isActive: boolean;
-};
+const column = columnsFor<AdminCoupon>();
+const columns = [
+  column.accessor("code", { header: "Code", sortFn: "text", cell: ({ getValue }) => <b>{getValue()}</b> }),
+  column.accessor("value", { header: "Discount", enableSorting: false, cell: ({ row: { original: coupon } }) => coupon.type === "percent" ? `${coupon.value}% off` : `${formatPrice(coupon.value)} off` }),
+  column.accessor("minimumSubtotal", { header: "Minimum", cell: ({ getValue }) => getValue() > 0 ? formatPrice(getValue()) : "None" }),
+  column.accessor("usedCount", { header: "Used", cell: ({ row: { original: coupon } }) => `${coupon.usedCount}${coupon.maxUses === null ? "" : ` of ${coupon.maxUses}`}` }),
+  column.accessor((coupon) => coupon.lastDay ?? undefined, { id: "lastDay", header: "Last day", sortFn: "text", sortUndefined: "last", cell: ({ getValue }) => { const day = getValue(); return day ? formatDate(day) : "No limit"; } }),
+  column.accessor("status", { header: "Status", sortFn: "text", cell: ({ getValue }) => <span className={`adminStatusBadge ${getValue() === "Active" ? "active" : "archived"}`}>{getValue()}</span> }),
+];
+const noCoupons: AdminCoupon[] = [];
 
-function getStatus(coupon: Coupon, now: Date) {
-  if (!coupon.isActive) return "Off";
-  if (coupon.expiresAt && coupon.expiresAt <= now) return "Expired";
-  if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) return "Used up";
-  return "Active";
-}
+const emptyCoupon = { code: "", type: "percent", value: "", minimumSubtotal: "", maxUses: "", lastDay: "" };
+// Turn the text boxes into what the API expects. Empty optional boxes are left out.
+const toPayload = (values: typeof emptyCoupon) => ({
+  code: values.code,
+  type: values.type,
+  value: toNumber(values.value),
+  minimumSubtotal: toOptionalNumber(values.minimumSubtotal),
+  maxUses: toOptionalNumber(values.maxUses),
+  lastDay: values.lastDay || undefined,
+});
 
-export default function AdminCoupons({ coupons, now }: { coupons: Coupon[]; now: Date }) {
-  const router = useRouter();
-  const [type, setType] = useState("percent");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+export default function AdminCoupons() {
+  const queryClient = useQueryClient();
+  const { data: coupons = noCoupons, error } = useQuery(couponsQuery);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const table = useLocalTable({ data: coupons, columns });
 
-  async function send(url: string, method: string, body: object, success: string) {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setMessage({ text: success, isError: false });
-      router.refresh();
-      return true;
-    } catch (error) {
-      setMessage({ text: (error instanceof Error && error.message) || "The coupon could not be saved.", isError: true });
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+  const create = useMutation({
+    mutationFn: (payload: ReturnType<typeof toPayload>) => apiRequest<{ coupon: { code: string } }>("/api/admin/coupons", { method: "POST", body: payload }),
+    onMutate: () => setNotice(null),
+    onError: (problem) => setNotice({ text: problem.message, isError: true }),
+    onSuccess: async ({ coupon }) => {
+      await queryClient.invalidateQueries(couponsQuery);
+      setNotice({ text: `Coupon ${coupon.code} is ready to use.`, isError: false });
+    },
+  });
+  const toggle = useMutation({
+    mutationFn: (coupon: AdminCoupon) => apiRequest(`/api/admin/coupons/${coupon.id}`, { method: "PATCH", body: { isActive: !coupon.isActive } }),
+    onMutate: () => setNotice(null),
+    onError: (problem) => setNotice({ text: problem.message, isError: true }),
+    onSuccess: async (_result, coupon) => {
+      await queryClient.invalidateQueries(couponsQuery);
+      setNotice({ text: `Coupon ${coupon.code} is now ${coupon.isActive ? "off" : "on"}.`, isError: false });
+    },
+  });
 
-  async function createCoupon(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const text = (name: string) => String(data.get(name) ?? "").trim();
-    const created = await send("/api/admin/coupons", "POST", {
-      code: text("code"), type, value: Number(text("value")), minimumSubtotal: Number(text("minimumSubtotal") || 0),
-      maxUses: text("maxUses") ? Number(text("maxUses")) : null, lastDay: text("lastDay") || null,
-    }, `Coupon ${text("code").toUpperCase()} is ready to use.`);
-    if (created) {
-      form.reset();
-      setType("percent");
-    }
-  }
+  const form = useAppForm({
+    defaultValues: emptyCoupon,
+    // Check on submit first, then again on every change, so nobody sees errors while still typing.
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ({ value }) => getFieldErrors(couponInputSchema, toPayload(value)) },
+    onSubmitInvalid: () => focusFirstError(formRef.current),
+    onSubmit: async ({ value, formApi }) => {
+      const created = await create.mutateAsync(toPayload(value)).catch(() => null);
+      if (created) formApi.reset();
+    },
+  });
 
   return (
     <main className="adminProductsPage">
@@ -66,46 +83,33 @@ export default function AdminCoupons({ coupons, now }: { coupons: Coupon[]; now:
             <h1>Coupons</h1>
             <p>Create discount codes for checkout. Each customer can use a code once.</p>
           </div>
-          <div className="adminProductSummary"><strong>{coupons.filter((coupon) => getStatus(coupon, now) === "Active").length}</strong><span>active</span></div>
+          <div className="adminProductSummary"><strong>{coupons.filter((coupon) => coupon.status === "Active").length}</strong><span>active</span></div>
         </section>
-        {message && <p className={`adminProductsMessage ${message.isError ? "isError" : "isSuccess"}`} role={message.isError ? "alert" : "status"}>{message.text}</p>}
+        {notice && <p className={`adminProductsMessage ${notice.isError ? "isError" : "isSuccess"}`} role={notice.isError ? "alert" : "status"}>{notice.text}</p>}
+        {error && !notice && <p className="adminProductsMessage isError" role="alert">{error.message}</p>}
 
         <section className="adminProductEditor">
           <div className="adminProductSectionHeading"><div><p className="adminProductsEyebrow">NEW CODE</p><h2>Create a coupon</h2></div></div>
-          <form className="adminProductForm" onSubmit={(event) => void createCoupon(event)}>
-            <label>Code<input name="code" required minLength={3} maxLength={20} pattern="[A-Za-z0-9\-]+" placeholder="WELCOME10" autoComplete="off" /></label>
-            <label>Discount type<select value={type} onChange={(event) => setType(event.target.value)}><option value="percent">Percentage</option><option value="fixed">Fixed amount</option></select></label>
-            <label>{type === "percent" ? "Percent off" : "Amount off ($)"}<input name="value" type="number" required min={type === "percent" ? 1 : 0.01} max={type === "percent" ? 100 : 100000} step={type === "percent" ? 1 : 0.01} /></label>
-            <label>Minimum order ($, optional)<input name="minimumSubtotal" type="number" min={0} step={0.01} /></label>
-            <label>Total uses allowed (optional)<input name="maxUses" type="number" min={1} step={1} /></label>
-            <label>Last day (optional)<input name="lastDay" type="date" /></label>
-            <div className="adminProductFormActions"><button type="submit" disabled={busy}>{busy ? "Saving…" : "Create coupon"}</button></div>
+          <form className="adminProductForm" ref={formRef} noValidate onSubmit={(event) => { event.preventDefault(); void form.handleSubmit(); }}>
+            <form.AppField name="code">{(field) => <field.TextField label="Code" maxLength={20} placeholder="WELCOME10" autoComplete="off" />}</form.AppField>
+            <form.AppField name="type">{(field) => <field.SelectField label="Discount type"><option value="percent">Percentage</option><option value="fixed">Fixed amount</option></field.SelectField>}</form.AppField>
+            <form.Subscribe selector={(state) => state.values.type}>{(type) => (
+              <form.AppField name="value">{(field) => <field.TextField label={type === "percent" ? "Percent off" : "Amount off ($)"} type="number" min={0} step={type === "percent" ? 1 : 0.01} />}</form.AppField>
+            )}</form.Subscribe>
+            <form.AppField name="minimumSubtotal">{(field) => <field.TextField label="Minimum order ($, optional)" type="number" min={0} step={0.01} />}</form.AppField>
+            <form.AppField name="maxUses">{(field) => <field.TextField label="Total uses allowed (optional)" type="number" min={1} step={1} />}</form.AppField>
+            <form.AppField name="lastDay">{(field) => <field.TextField label="Last day (optional)" type="date" />}</form.AppField>
+            <div className="adminProductFormActions"><button type="submit" disabled={create.isPending}>{create.isPending ? "Saving…" : "Create coupon"}</button></div>
           </form>
         </section>
 
         <section className="adminProductCatalog">
           <div className="adminProductSectionHeading"><div><p className="adminProductsEyebrow">ALL CODES</p><h2>Your coupons <span>{coupons.length}</span></h2></div></div>
-          {coupons.length === 0 ? <p className="adminProductEmpty">No coupons yet. Create the first one above.</p> : (
-            <div className="adminProductTableWrap">
-              <table className="adminProductTable">
-                <thead><tr><th>Code</th><th>Discount</th><th>Minimum</th><th>Used</th><th>Last day</th><th>Status</th><th><span className="srOnly">Action</span></th></tr></thead>
-                <tbody>{coupons.map((coupon) => {
-                  const status = getStatus(coupon, now);
-                  return (
-                    <tr key={coupon.id}>
-                      <td><b>{coupon.code}</b></td>
-                      <td>{coupon.type === "percent" ? `${coupon.value}% off` : `${formatPrice(coupon.value)} off`}</td>
-                      <td>{coupon.minimumSubtotal > 0 ? formatPrice(coupon.minimumSubtotal) : "None"}</td>
-                      <td>{coupon.usedCount}{coupon.maxUses !== null && ` of ${coupon.maxUses}`}</td>
-                      <td>{coupon.expiresAt ? formatDate(coupon.expiresAt.getTime() - 1) : "No limit"}</td>
-                      <td><span className={`adminStatusBadge ${status === "Active" ? "active" : "archived"}`}>{status}</span></td>
-                      <td><div className="adminProductActions"><button type="button" disabled={busy} onClick={() => void send(`/api/admin/coupons/${coupon.id}`, "PATCH", { isActive: !coupon.isActive }, `Coupon ${coupon.code} is now ${coupon.isActive ? "off" : "on"}.`)}>{coupon.isActive ? "Turn off" : "Turn on"}</button></div></td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table>
-            </div>
-          )}
+          {coupons.length === 0
+            ? <p className="adminProductEmpty">No coupons yet. Create the first one above.</p>
+            : <DataTable table={table} actionsLabel={<span className="srOnly">Action</span>} renderActions={(coupon) => (
+              <div className="adminProductActions"><button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(coupon)}>{coupon.isActive ? "Turn off" : "Turn on"}</button></div>
+            )} />}
         </section>
       </div>
     </main>

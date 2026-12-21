@@ -1,24 +1,21 @@
-import { z } from "zod";
 import { requireAdminApi } from "@/lib/admin-api";
 import { isUniqueConstraintError } from "@/lib/admin-product-input";
+import { couponInputSchema } from "@/lib/coupon-input";
+import { getCoupons } from "@/lib/coupons";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-const couponSchema = z.object({
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,20}$/, "Use 3 to 20 letters, numbers, or dashes for the code."),
-  type: z.enum(["percent", "fixed"]),
-  value: z.number("Enter a discount.").positive("Enter a discount above zero.").max(100_000),
-  minimumSubtotal: z.number().min(0).max(1_000_000).default(0),
-  maxUses: z.number().int().min(1).max(1_000_000).nullable().default(null),
-  // The last day the coupon works, as YYYY-MM-DD.
-  lastDay: z.iso.date("Choose a valid last day.").nullable().default(null),
-}).refine((coupon) => coupon.type === "fixed" || coupon.value <= 100, "A percentage discount cannot be more than 100.");
+export async function GET() {
+  const denied = await requireAdminApi();
+  if (denied) return denied;
+  return Response.json({ coupons: await getCoupons() });
+}
 
 export async function POST(request: Request) {
   const denied = await requireAdminApi();
   if (denied) return denied;
-  const result = couponSchema.safeParse(await request.json().catch(() => null));
+  const result = couponInputSchema.safeParse(await request.json().catch(() => null));
   if (!result.success) return Response.json({ error: result.error.issues[0]?.message ?? "Check the coupon details." }, { status: 400 });
 
   const { lastDay, ...coupon } = result.data;

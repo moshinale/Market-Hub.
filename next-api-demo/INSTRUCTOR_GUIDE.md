@@ -35,6 +35,16 @@ Use this as a quick map while opening the code. The comments added to the main h
 - `app/components/useCart.ts` keeps a guest's cart in the browser. At sign-in it merges into the account's cart through `app/api/cart/route.ts`. The cart stores only product IDs and quantities; prices are read again at checkout.
 - `lib/safe-path.ts` allows the login page to return people to a page on this site only, which prevents open-redirect links.
 
+## TanStack on the front end and back end
+
+- `lib/queries.ts` lists every TanStack Query in one place. Each has a key (its name in the cache) and a function that loads it from our API.
+- Server side: a page such as `app/dashboard/admin/products/page.tsx` checks the role, reads the database, and stores the result under the same key. `lib/server-cache.tsx` sends it to the browser with the page. The page and its API route call the same function, for example `getAdminProducts()`, and `tests/tanstack.test.ts` checks that both give the same data.
+- Browser side: components read with `useQuery` and change data with `useMutation`. After a change, the matching list is marked out of date and loads again. The cart and wishlist update on screen first, then show what the server saved.
+- `app/components/DataTable.tsx` is the shared TanStack Table. Products, inventory, and coupons are sorted in the browser. Customers are sorted in the database by `lib/customers.ts`, because the browser only has one page of them. The sort name must be on a fixed list before it reaches SQL.
+- `app/components/form.tsx` holds the shared TanStack Form fields. The form and its API use the same Zod rules (`lib/order-input.ts`, `lib/coupon-input.ts`, `lib/admin-product-input.ts`). The API still checks everything again, because a browser can be bypassed.
+- `app/components/AuthContext.tsx` empties the cache at sign-in and sign-out, so one account never sees another account's data on a shared computer.
+- Next.js still handles pages, routing, and the API. TanStack Start and TanStack Router are not used.
+
 ## Coupons and reviews
 
 - `lib/coupons.ts` holds the rules: active, not expired, minimum order met, use limit not reached, and once per customer. The checkout page can preview a discount, but `app/api/orders/route.ts` checks the coupon again while it creates the order. Cancelling an order frees its coupon.

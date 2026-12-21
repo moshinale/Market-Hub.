@@ -57,13 +57,13 @@ describe("order tracking access", () => {
 
   it.each([["staff", "/dashboard/staff/orders"], ["admin", "/dashboard/admin/orders"]] as const)("opens for %s with a link back to their queue", async (role, href) => {
     const { api, page } = await openAs(role);
-    expect((await page).props.staffHomeHref).toBe(href);
+    expect((await page).props.children.props.staffHomeHref).toBe(href);
     expect(api.status).toBe(200);
   });
 
   it("opens for the customer who owns the order", async () => {
     const { api, page } = await openAs("customer", true);
-    expect((await page).props.staffHomeHref).toBeUndefined();
+    expect((await page).props.children.props.staffHomeHref).toBeUndefined();
     expect(api.status).toBe(200);
   });
 
@@ -82,15 +82,17 @@ describe("public shop", () => {
     const product = await createProduct();
     const customer = await createUser();
     await createOrder({ userId: customer.id, productId: product.id });
-    const { props } = await openShop();
+    const page = await openShop();
+    const { props } = page.props.children;
     expect(props.user).toBeNull();
     expect(props.catalog.products.map((item: { id: number }) => item.id)).toEqual([product.id]);
-    expect(props).toMatchObject({ recentOrders: [], addresses: [], wishlistIds: [] });
+    expect(props).toMatchObject({ recentOrders: [], addresses: [] });
+    expect(page.props.cache.getQueryCache().getAll()).toEqual([]);
   });
 
   it("opens as a preview for administrators", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(await createUser("admin"));
-    expect((await openShop()).props.user.role).toBe("admin");
+    expect((await openShop()).props.children.props.user.role).toBe("admin");
   });
 
   it("is where the old customer dashboard address leads", async () => {

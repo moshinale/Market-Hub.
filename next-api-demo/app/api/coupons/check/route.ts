@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { CouponError, findUsableCoupon, getCouponDiscount } from "@/lib/coupons";
 import { requireCustomerApi } from "@/lib/customer-api";
-import { getPricedOrderItems, orderItemsSchema, ProductServiceError } from "@/lib/order-checkout";
+import { getPricedOrderItems, ProductServiceError } from "@/lib/order-checkout";
+import { orderItemsSchema } from "@/lib/order-input";
 import { getOrderTotals } from "@/lib/order-totals";
 
 export const runtime = "nodejs";

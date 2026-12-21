@@ -6,13 +6,16 @@ import ProductCard from "@/app/components/ProductCard";
 import StoreFooter from "@/app/components/StoreFooter";
 import StoreHeader from "@/app/components/StoreHeader";
 import { useCart } from "@/app/components/useCart";
+import { useWishlist } from "@/app/components/useWishlist";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import type { Product } from "@/types/product";
 import type { StoreUser } from "@/types/store";
 
 export default function WishlistPage({ user, initialProducts }: { user: StoreUser; initialProducts: Product[] }) {
   const cart = useCart(user);
-  const [products, setProducts] = useState(initialProducts);
+  const { productIds } = useWishlist(user);
+  // A product leaves the page as soon as its heart is cleared.
+  const products = initialProducts.filter((product) => productIds.includes(product.id));
   const [message, setMessage] = useState("");
 
   function addToCart(product: Product) {
@@ -33,7 +36,7 @@ export default function WishlistPage({ user, initialProducts }: { user: StoreUse
         ) : (
           <div className="marketProductGrid">
             {products.map((product, index) => (
-              <ProductCard key={product.id} product={product} user={user} saved onAdd={addToCart} addDisabled={!cart.ready} loadImageFirst={index < 4} onWishlistChange={(saved) => { if (!saved) setProducts((current) => current.filter((item) => item.id !== product.id)); }} />
+              <ProductCard key={product.id} product={product} user={user} onAdd={addToCart} addDisabled={!cart.ready} loadImageFirst={index < 4} />
             ))}
           </div>
         )}

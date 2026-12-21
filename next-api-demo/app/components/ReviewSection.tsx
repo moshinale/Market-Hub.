@@ -1,8 +1,10 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { FormEvent } from "react";
+import { apiRequest } from "@/lib/api-client";
 import { formatDate } from "@/lib/date-format";
 import type { PublicReview } from "@/lib/reviews";
 import type { Product } from "@/types/product";
@@ -28,47 +30,39 @@ export default function ReviewSection({ product, user, reviews, canReview, ownRe
   const [isRefreshing, startRefresh] = useTransition();
   const [rating, setRating] = useState(ownReview?.rating ?? 0);
   const [comment, setComment] = useState(ownReview?.comment ?? "");
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const sampleReviews = product.reviews ?? [];
   const verifiedCount = product.reviewCount ?? 0;
 
-  async function send(url: string, options: RequestInit, success: string) {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const response = await fetch(url, options);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setMessage({ text: success, isError: false });
+  // Reviews are drawn by the server, so ask it for the page again after each change.
+  const { mutate: send, isPending: busy } = useMutation({
+    mutationFn: ({ url, method, body }: { url: string; method: "POST" | "DELETE"; body?: object; done: string }) => apiRequest(url, { method, body }),
+    onMutate: () => setMessage(null),
+    onError: (error) => setMessage({ text: error.message, isError: true }),
+    onSuccess: (_result, { done }) => {
+      setMessage({ text: done, isError: false });
       startRefresh(() => router.refresh());
-      return true;
-    } catch (error) {
-      setMessage({ text: (error instanceof Error && error.message) || "That did not work. Please try again.", isError: true });
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+  });
 
-  async function submitReview(event: FormEvent) {
+  function submitReview(event: FormEvent) {
     event.preventDefault();
     if (rating === 0) {
       setMessage({ text: "Choose a rating from 1 to 5 stars.", isError: true });
       return;
     }
-    await send(`/api/products/${product.id}/reviews`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rating, comment }),
-    }, ownReview ? "Your review was updated." : "Thank you. Your review is now visible.");
+    send({ url: `/api/products/${product.id}/reviews`, method: "POST", body: { rating, comment }, done: ownReview ? "Your review was updated." : "Thank you. Your review is now visible." });
   }
 
-  async function deleteReview(id: number) {
+  function deleteReview(id: number) {
     if (!window.confirm("Delete this review?")) return;
-    const deleted = await send(`/api/reviews/${id}`, { method: "DELETE" }, "The review was deleted.");
-    if (deleted && id === ownReview?.id) {
-      setRating(0);
-      setComment("");
-    }
+    send({ url: `/api/reviews/${id}`, method: "DELETE", done: "The review was deleted." }, {
+      onSuccess: () => {
+        if (id !== ownReview?.id) return;
+        setRating(0);
+        setComment("");
+      },
+    });
   }
 
   return (
@@ -78,7 +72,7 @@ export default function ReviewSection({ product, user, reviews, canReview, ownRe
       {message && <p className={message.isError ? "checkoutError" : "cartNotice"} role={message.isError ? "alert" : "status"}>{message.text}</p>}
 
       {canReview ? (
-        <form className="reviewForm" onSubmit={(event) => void submitReview(event)}>
+        <form className="reviewForm" onSubmit={submitReview}>
           <h3>{ownReview ? "Edit your review" : "Write a review"}</h3>
           <fieldset className="ratingChoice">
             <legend>Your rating{rating > 0 && `: ${ratingNames[rating]}`}</legend>
@@ -94,7 +88,7 @@ export default function ReviewSection({ product, user, reviews, canReview, ownRe
           </label>
           <div className="reviewFormActions">
             <button type="submit" disabled={busy}>{busy ? "Saving…" : ownReview ? "Update review" : "Post review"}</button>
-            {ownReview && <button className="reviewDelete" type="button" disabled={busy} onClick={() => void deleteReview(ownReview.id)}>Delete my review</button>}
+            {ownReview && <button className="reviewDelete" type="button" disabled={busy} onClick={() => deleteReview(ownReview.id)}>Delete my review</button>}
           </div>
         </form>
       ) : user?.role === "customer" && <p className="mutedText">You can review this product after it has been delivered to you.</p>}
@@ -106,7 +100,7 @@ export default function ReviewSection({ product, user, reviews, canReview, ownRe
               <Stars rating={review.rating} />
               <p>{review.comment}</p>
               <small>{review.reviewerName} · {formatDate(review.date)} · <b className="verifiedBuyer">Verified buyer</b></small>
-              {user?.role === "admin" && <button className="reviewDelete" type="button" disabled={busy} onClick={() => void deleteReview(review.id)}>Remove review</button>}
+              {user?.role === "admin" && <button className="reviewDelete" type="button" disabled={busy} onClick={() => deleteReview(review.id)}>Remove review</button>}
             </article>
           ))}
         </div>

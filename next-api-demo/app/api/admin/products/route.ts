@@ -1,6 +1,6 @@
 import { isUniqueConstraintError, adminProductInputSchema, toProductWriteData } from "@/lib/admin-product-input";
 import { requireAdminApi } from "@/lib/admin-api";
-import { toProductView } from "@/lib/products";
+import { getAdminProducts, toProductView } from "@/lib/products";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -9,8 +9,7 @@ export async function GET() {
   const denied = await requireAdminApi();
   if (denied) return denied;
 
-  const records = await prisma.product.findMany({ orderBy: [{ isActive: "desc" }, { title: "asc" }] });
-  return Response.json({ products: records.map(toProductView) });
+  return Response.json({ products: await getAdminProducts() });
 }
 
 export async function POST(request: Request) {

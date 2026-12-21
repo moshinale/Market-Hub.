@@ -1,0 +1,177 @@
+import { hydrate, QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import { GET as listCoupons } from "@/app/api/admin/coupons/route";
+import { GET as listCustomers } from "@/app/api/admin/customers/route";
+import { GET as listProducts } from "@/app/api/admin/products/route";
+import { GET as listTeam } from "@/app/api/admin/users/route";
+import { GET as readOrder } from "@/app/api/orders/[id]/route";
+import { GET as listStaffOrders } from "@/app/api/staff/orders/route";
+import { GET as listTasks } from "@/app/api/tasks/route";
+import { GET as readWishlist } from "@/app/api/wishlist/route";
+import CouponsPage from "@/app/dashboard/admin/coupons/page";
+import CustomersPage from "@/app/dashboard/admin/customers/page";
+import AdminOrdersPage from "@/app/dashboard/admin/orders/page";
+import AdminProductsPage from "@/app/dashboard/admin/products/page";
+import AdminTeamPage from "@/app/dashboard/admin/team/page";
+import OrderPage from "@/app/orders/[id]/page";
+import TasksPage from "@/app/tasks/page";
+import WishlistRoute from "@/app/wishlist/page";
+import { adminProductInputSchema } from "@/lib/admin-product-input";
+import { ApiError } from "@/lib/api-client";
+import { couponInputSchema } from "@/lib/coupon-input";
+import { getCustomerParams, parseCustomerFilters } from "@/lib/customer-filters";
+import { getFieldErrors } from "@/lib/form-errors";
+import { deliverySchema } from "@/lib/order-input";
+import { prisma } from "@/lib/prisma";
+import { adminProductsQuery, couponsQuery, customersQuery, orderQuery, staffOrdersQuery, tasksQuery, teamQuery, wishlistQuery } from "@/lib/queries";
+import { makeQueryClient } from "@/lib/query-client";
+import { WithServerCache } from "@/lib/server-cache";
+import { getCurrentUser, requireRole } from "@/lib/session";
+import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
+
+vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }),
+  notFound: vi.fn(() => { throw new Error("not-found"); }),
+  useRouter: vi.fn(), useSearchParams: vi.fn(), usePathname: vi.fn(),
+}));
+
+async function signInAs(role: "customer" | "staff" | "admin") {
+  const user = await createUser(role);
+  vi.mocked(getCurrentUser).mockResolvedValue(user);
+  vi.mocked(requireRole).mockResolvedValue(user);
+  return user;
+}
+
+// Follow the data the way a browser gets it: page -> JSON -> the browser's own cache.
+function openInBrowser(page: { props: Parameters<typeof WithServerCache>[0] }) {
+  const { props } = WithServerCache(page.props);
+  const browser = new QueryClient();
+  hydrate(browser, JSON.parse(JSON.stringify(props.state)));
+  return browser;
+}
+
+describe("data prepared by the server", () => {
+  it("is the same as what the API returns on admin pages", async () => {
+    await signInAs("admin");
+    const customer = await createUser();
+    const product = await createProduct({ discountPercentage: 10 });
+    await createOrder({ userId: customer.id, productId: product.id, status: "delivered", paymentStatus: "paid" });
+    await prisma.coupon.create({ data: { code: "SAVE10", type: "percent", value: 10 } });
+    const json = async (response: Response | Promise<Response>) => (await response).json();
+
+    const products = openInBrowser(await AdminProductsPage()).getQueryData(adminProductsQuery.queryKey);
+    expect(products).toHaveLength(1);
+    expect(products).toEqual((await json(listProducts())).products);
+
+    const coupons = openInBrowser(await CouponsPage()).getQueryData(couponsQuery.queryKey);
+    expect(coupons).toHaveLength(1);
+    expect(coupons).toEqual((await json(listCoupons())).coupons);
+
+    const team = openInBrowser(await AdminTeamPage()).getQueryData(teamQuery.queryKey);
+    expect(team).toHaveLength(1);
+    expect(team).toEqual((await json(listTeam())).members);
+
+    const orders = openInBrowser(await AdminOrdersPage()).getQueryData(staffOrdersQuery("").queryKey);
+    expect(orders).toHaveLength(1);
+    expect(orders).toEqual((await json(listStaffOrders(jsonRequest("/api/staff/orders", "GET")))).orders);
+
+    const address = { sort: "spent", dir: "desc" };
+    const customersPage = await CustomersPage({ params: Promise.resolve({}), searchParams: Promise.resolve(address) });
+    const customers = openInBrowser(customersPage).getQueryData(customersQuery(parseCustomerFilters(new URLSearchParams(address))).queryKey);
+    expect(customers).toMatchObject({ total: 1 });
+    expect(customers).toEqual(await json(listCustomers(jsonRequest("/api/admin/customers?sort=spent&dir=desc", "GET"))));
+  });
+
+  it("is the same as what the API returns on customer pages", async () => {
+    const customer = await signInAs("customer");
+    const product = await createProduct();
+    const order = await createOrder({ userId: customer.id, productId: product.id });
+    await prisma.wishlistItem.create({ data: { userId: customer.id, productId: product.id } });
+
+    const page = await OrderPage({ params: Promise.resolve({ id: String(order.id) }), searchParams: Promise.resolve({}) });
+    const tracked = openInBrowser(page).getQueryData(orderQuery(order.id).queryKey);
+    expect(tracked).toMatchObject({ id: order.id });
+    expect(tracked).toEqual((await (await readOrder(jsonRequest("/", "GET"), routeParams(order.id))).json()).order);
+
+    const wishlist = openInBrowser(await WishlistRoute()).getQueryData(wishlistQuery(customer.id).queryKey);
+    expect(wishlist).toEqual([product.id]);
+    expect(wishlist).toEqual((await (await readWishlist()).json()).productIds);
+
+    const tasks = openInBrowser(await TasksPage()).getQueryData(tasksQuery.queryKey);
+    expect(tasks).toEqual((await (await listTasks()).json()).tasks);
+  });
+
+  it("sends guests to sign in before loading tasks", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    await expect(TasksPage()).rejects.toThrow("redirect:/login?next=/tasks");
+  });
+});
+
+describe("access to the new lists", () => {
+  it.each(["staff", "customer"] as const)("hides customers and coupons from a %s", async (role) => {
+    await signInAs(role);
+    expect((await listCustomers(jsonRequest("/api/admin/customers", "GET"))).status).toBe(403);
+    expect((await listCoupons()).status).toBe(403);
+  });
+
+  it("gives a wishlist only to its owner", async () => {
+    const owner = await createUser();
+    const product = await createProduct();
+    await prisma.wishlistItem.create({ data: { userId: owner.id, productId: product.id } });
+    await signInAs("customer");
+    expect(await (await readWishlist()).json()).toEqual({ productIds: [] });
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    expect((await readWishlist()).status).toBe(401);
+  });
+});
+
+describe("customer sorting", () => {
+  it("sorts every customer, not only the ones on the first page", async () => {
+    await signInAs("admin");
+    await prisma.user.createMany({ data: Array.from({ length: 24 }, (_, index) => ({ name: `Shopper ${String(index).padStart(2, "0")}`, email: `s${index}@example.com`, passwordHash: "x" })) });
+    const buyer = await prisma.user.create({ data: { name: "aaron", email: "aaron@example.com", passwordHash: "x", createdAt: new Date("2020-01-01") } });
+    const product = await createProduct();
+    await createOrder({ userId: buyer.id, productId: product.id, quantity: 3, status: "delivered", paymentStatus: "paid" });
+    const load = async (query: string) => (await listCustomers(jsonRequest(`/api/admin/customers?${query}`, "GET"))).json();
+
+    expect((await load("page=2")).customers.at(-1).id).toBe(buyer.id); // joined first, so last by default
+    for (const query of ["sort=spent&dir=desc", "sort=orders&dir=desc", "sort=lastOrder&dir=desc", "sort=name&dir=asc", "sort=joined&dir=asc"]) {
+      expect((await load(query)).customers[0]).toMatchObject({ id: buyer.id, spent: 60 });
+    }
+    const pages = [...(await load("sort=spent&dir=desc")).customers, ...(await load("sort=spent&dir=desc&page=2")).customers];
+    expect(new Set(pages.map((customer: { id: number }) => customer.id)).size).toBe(25);
+  });
+
+  it("ignores a sort that is not on the list", () => {
+    expect(parseCustomerFilters(new URLSearchParams({ sort: "passwordHash; DROP TABLE User", page: "-4" }))).toEqual({ search: "", page: 1, sort: "joined", descending: true });
+  });
+
+  it("writes and reads the same address", () => {
+    const filters = { search: "a & b", page: 3, sort: "spent", descending: false } as const;
+    expect(parseCustomerFilters(new URLSearchParams(getCustomerParams(filters)))).toEqual(filters);
+  });
+});
+
+describe("form messages", () => {
+  it("names each delivery field that needs work", () => {
+    expect(getFieldErrors(deliverySchema, { shippingName: "Sara Khan", shippingAddress: "1", shippingCity: "" })).toEqual({
+      fields: { shippingAddress: "Enter a street address with at least 5 characters.", shippingCity: "Enter a city." },
+    });
+    expect(getFieldErrors(deliverySchema, { shippingName: "Sara Khan", shippingAddress: "1 Mall Road", shippingCity: "Lahore" })).toBeUndefined();
+  });
+
+  it("uses the same coupon and product rules as the API", () => {
+    expect(getFieldErrors(couponInputSchema, { code: "BIG", type: "percent", value: 101 })?.fields).toEqual({ value: "A percentage discount cannot be more than 100." });
+    const errors = getFieldErrors(adminProductInputSchema, { title: "", description: "", category: "", price: NaN, discountPercentage: 0, thumbnail: "" }, { thumbnail: "image" });
+    expect(Object.keys(errors?.fields ?? {}).sort()).toEqual(["category", "description", "image", "price", "title"]);
+    expect(errors?.fields.price).toBe("Enter a price.");
+  });
+});
+
+describe("retries", () => {
+  const retry = makeQueryClient().getDefaultOptions().queries?.retry as (failures: number, error: Error) => boolean;
+  it.each([[404, 0, false], [401, 0, false], [500, 0, true], [500, 2, false], [0, 0, true]])("status %i after %i retries: %s", (status, failures, expected) => {
+    expect(retry(failures, new ApiError("Failed", status))).toBe(expected);
+  });
+});

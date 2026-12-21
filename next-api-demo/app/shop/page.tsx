@@ -3,7 +3,10 @@ import Storefront from "@/app/components/Storefront";
 import { getCategories, parseCatalogFilters, searchCatalog, seedDemoCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { wishlistQuery } from "@/lib/queries";
+import { createServerCache, WithServerCache } from "@/lib/server-cache";
 import { isStripeConfigured } from "@/lib/stripe-payments";
+import { getWishlistIds } from "@/lib/wishlist";
 
 export const metadata: Metadata = {
   title: "MarketHub | Shop",
@@ -30,9 +33,9 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const user = await getCurrentUser();
   const customerId = user?.role === "customer" ? user.id : null;
 
-  const [{ catalog, categories, error }, wishlist, recentOrders, addresses] = await Promise.all([
+  const [{ catalog, categories, error }, wishlistIds, recentOrders, addresses] = await Promise.all([
     loadCatalog(filters),
-    customerId ? prisma.wishlistItem.findMany({ where: { userId: customerId }, select: { productId: true } }) : [],
+    customerId ? getWishlistIds(customerId) : [],
     customerId ? prisma.order.findMany({
       where: { userId: customerId },
       orderBy: { createdAt: "desc" },
@@ -46,17 +49,20 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
     }) : [],
   ]);
 
+  const cache = createServerCache();
+  if (customerId) cache.setQueryData(wishlistQuery(customerId).queryKey, wishlistIds);
   return (
-    <Storefront
-      user={user && { id: user.id, name: user.name, role: user.role }}
-      filters={filters}
-      catalog={catalog}
-      categories={categories}
-      error={error}
-      wishlistIds={wishlist.map((item) => item.productId)}
-      recentOrders={recentOrders}
-      addresses={addresses}
-      cardPaymentsEnabled={isStripeConfigured()}
-    />
+    <WithServerCache cache={cache}>
+      <Storefront
+        user={user && { id: user.id, name: user.name, role: user.role }}
+        filters={filters}
+        catalog={catalog}
+        categories={categories}
+        error={error}
+        recentOrders={recentOrders}
+        addresses={addresses}
+        cardPaymentsEnabled={isStripeConfigured()}
+      />
+    </WithServerCache>
   );
 }

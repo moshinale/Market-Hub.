@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
@@ -31,6 +32,7 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
   // SessionProvider supplies the current NextAuth session and a way to refresh it.
   const { data: session, status, update } = useSession();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const login = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     try {
@@ -43,6 +45,9 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
       if (!result || result.error) {
         return { ok: false, error: "Email or password is incorrect." };
       }
+
+      // Forget what the last person loaded, so accounts never see each other's data.
+      queryClient.clear();
 
       // Reload the client session so Context immediately sees the newly signed-in user.
       const freshSession = await update();
@@ -62,7 +67,7 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
     } catch {
       return { ok: false, error: "Could not reach the server. Check your connection and try again." };
     }
-  }, [update]);
+  }, [update, queryClient]);
 
   const signup = useCallback(async (input: SignupInput): Promise<AuthResult> => {
     try {
@@ -85,9 +90,10 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
   const logout = useCallback(async (redirectTo = "/login") => {
     // NextAuth clears its session cookie; then refresh server-rendered pages at the new route.
     await signOut({ redirect: false });
+    queryClient.clear();
     router.replace(redirectTo);
     router.refresh();
-  }, [router]);
+  }, [router, queryClient]);
 
   // Keep a small, predictable user object for components instead of exposing the whole session.
   const sessionId = session?.user.id;

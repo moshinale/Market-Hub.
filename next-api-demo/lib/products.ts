@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 import type { Product } from "@/types/product";
 import type { Product as DatabaseProduct } from "@/generated/prisma/client";
 
+export function parseImages(json: string) {
+  const images = parseJson<unknown>(json, []);
+  return Array.isArray(images) ? images.filter((image): image is string => typeof image === "string") : [];
+}
+
 function parseJson<T>(value: string, fallback: T): T {
   try {
     return JSON.parse(value) as T;
@@ -45,6 +50,12 @@ export function toProductView(product: DatabaseProduct): Product {
     reviews: parseJson<Product["reviews"]>(product.reviewsJson, []),
     isActive: product.isActive,
   };
+}
+
+// The whole catalog, archived products included, for the admin pages.
+export async function getAdminProducts() {
+  const records = await prisma.product.findMany({ orderBy: [{ isActive: "desc" }, { title: "asc" }] });
+  return records.map((record) => ({ ...toProductView(record), reviews: undefined }));
 }
 
 export async function getActiveProductById(id: number) {

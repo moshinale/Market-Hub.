@@ -23,7 +23,6 @@ type StorefrontProps = {
   catalog: { products: Product[]; total: number; page: number; pageCount: number };
   categories: string[];
   error: string;
-  wishlistIds: number[];
   recentOrders: RecentOrder[];
   addresses: SavedAddress[];
   cardPaymentsEnabled: boolean;
@@ -42,7 +41,7 @@ function getCatalogHref(filters: Partial<CatalogFilters>) {
   return `/shop${query ? `?${query}` : ""}`;
 }
 
-export default function Storefront({ user, filters, catalog, categories, error, wishlistIds, recentOrders, addresses, cardPaymentsEnabled }: StorefrontProps) {
+export default function Storefront({ user, filters, catalog, categories, error, recentOrders, addresses, cardPaymentsEnabled }: StorefrontProps) {
   const router = useRouter();
   const [isUpdating, startUpdate] = useTransition();
   // The controls show the new choice at once, while the server is still finding the products.
@@ -52,7 +51,6 @@ export default function Storefront({ user, filters, catalog, categories, error, 
   const [announcement, setAnnouncement] = useState("");
   const isCustomer = user?.role === "customer";
   const hasFilters = Boolean(filters.search || filters.category || filters.inStock || filters.onSale);
-  const saved = new Set(wishlistIds);
 
   // Changing a filter always goes back to the first page of results.
   function applyFilters(change: Partial<CatalogFilters>) {
@@ -131,7 +129,7 @@ export default function Storefront({ user, filters, catalog, categories, error, 
 
             <div className="marketProductGrid" aria-busy={isUpdating}>
               {catalog.products.map((product, index) => (
-                <ProductCard key={product.id} product={product} user={user} saved={saved.has(product.id)} onAdd={cart.canShop ? addToCart : undefined} addDisabled={!cart.ready} loadImageFirst={index < 4} />
+                <ProductCard key={product.id} product={product} user={user} onAdd={cart.canShop ? addToCart : undefined} addDisabled={!cart.ready} loadImageFirst={index < 4} />
               ))}
             </div>
             <Pagination page={catalog.page} pageCount={catalog.pageCount} hrefFor={(page) => `${getCatalogHref({ ...filters, page })}#catalog`} />

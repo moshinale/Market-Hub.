@@ -1,42 +1,21 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { formatDate, formatDateTime } from "@/lib/date-format";
 import ResilientProductImage from "@/app/components/ResilientProductImage";
+import { apiRequest } from "@/lib/api-client";
+import { formatDate, formatDateTime } from "@/lib/date-format";
+import { formatPrice } from "@/lib/money";
+import { orderQuery } from "@/lib/queries";
+import type { TrackedOrder } from "@/lib/queries";
 
-type OrderItem = {
-  id: number;
-  productId: number;
-  title: string;
-  unitPrice: number;
-  quantity: number;
-  thumbnail: string;
-  imageCandidates?: string[];
-};
+type Order = TrackedOrder;
 // actor is only sent to staff and admins.
 type StatusEvent = { status: string; createdAt: string; actor?: { name: string } | null };
-type Order = {
-  id: number;
-  trackingCode: string | null;
-  status: string;
-  paymentMethod: string;
-  paymentStatus: string;
-  total: number;
-  discount: number;
-  couponCode: string | null;
-  shippingName: string;
-  shippingAddress: string;
-  shippingCity: string;
-  createdAt: string;
-  items: OrderItem[];
-  statusEvents: StatusEvent[];
-};
 type DraftItem = { productId: number; title: string; unitPrice: number; quantity: string };
 
-const formatPrice = (value: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
 const paymentLabel = (method: string) => method === "cod" ? "Cash on delivery" : method === "card" ? "Card payment" : "Card payment · demo";
 function paymentNote(order: Order) {
   if (order.paymentMethod !== "card") return order.paymentMethod === "cod"
@@ -55,41 +34,58 @@ function eventNote(event: StatusEvent) {
   return `${formatDateTime(event.createdAt)}${event.actor ? ` by ${event.actor.name}` : ""}`;
 }
 
-function keepOrderImages(nextOrder: Order, previousOrder: Order): Order {
-  return {
-    ...nextOrder,
-    items: nextOrder.items.map((item) => {
-      const previous = previousOrder.items.find((line) => line.productId === item.productId);
-      return { ...item, imageCandidates: previous?.imageCandidates ?? [item.thumbnail] };
-    }),
-  };
+// The page puts the order in the TanStack Query cache before this component is drawn.
+export default function OrderTracking({ orderId, staffHomeHref }: { orderId: number; staffHomeHref?: string }) {
+  const { data: order } = useQuery(orderQuery(orderId));
+  return order ? <OrderDetails order={order} staffHomeHref={staffHomeHref} /> : <main className="orderPage"><p className="orderPageMessage" role="status">Loading your order…</p></main>;
 }
 
-export default function OrderTracking({ order: initialOrder, staffHomeHref }: { order: Order; staffHomeHref?: string }) {
+function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: string }) {
+  const queryClient = useQueryClient();
+  const { queryKey } = orderQuery(order.id);
   // staffHomeHref is set only for staff and admins, who get a read-only view of the order.
   const isStaffView = Boolean(staffHomeHref);
   const homeHref = staffHomeHref ?? "/shop";
-  const [order, setOrder] = useState(initialOrder);
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [canceling, setCanceling] = useState(false);
-  const [cancelError, setCancelError] = useState("");
+  // The key handler below is set once per opening, so it reads the latest value from here.
   const cancelingRef = useRef(false);
   const cancelTriggerRef = useRef<HTMLButtonElement>(null);
   const keepOrderButtonRef = useRef<HTMLButtonElement>(null);
   const cancelDialogRef = useRef<HTMLElement>(null);
-  const [shippingName, setShippingName] = useState(initialOrder.shippingName);
-  const [shippingAddress, setShippingAddress] = useState(initialOrder.shippingAddress);
-  const [shippingCity, setShippingCity] = useState(initialOrder.shippingCity);
-  const [paymentMethod, setPaymentMethod] = useState(initialOrder.paymentMethod);
-  const [items, setItems] = useState<DraftItem[]>(initialOrder.items.map((item) => ({
-    productId: item.productId,
-    title: item.title,
-    unitPrice: item.unitPrice,
-    quantity: String(item.quantity),
-  })));
+  const [shippingName, setShippingName] = useState(order.shippingName);
+  const [shippingAddress, setShippingAddress] = useState(order.shippingAddress);
+  const [shippingCity, setShippingCity] = useState(order.shippingCity);
+  const [paymentMethod, setPaymentMethod] = useState(order.paymentMethod);
+  const [items, setItems] = useState<DraftItem[]>([]);
+
+  const save = useMutation({
+    mutationFn: (body: object) => apiRequest(`/api/orders/${order.id}`, { method: "PATCH", body }),
+    onError: (error) => setMessage(error.message),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey });
+      setEditing(false);
+      setMessage("Order changes saved. The total was recalculated.");
+    },
+  });
+  const cancel = useMutation({
+    mutationFn: () => apiRequest<{ order: Pick<Order, "paymentStatus"> }>(`/api/orders/${order.id}/cancel`, { method: "POST" }),
+    onMutate: () => { cancelingRef.current = true; },
+    onSuccess: async ({ order: { paymentStatus } }) => {
+      await queryClient.invalidateQueries({ queryKey });
+      setEditing(false);
+      setCancelDialogOpen(false);
+      setMessage(paymentStatus === "refund_pending"
+        ? "Order cancelled. Stripe is processing your refund."
+        : paymentStatus === "refund_failed"
+          ? "Order cancelled, but the refund could not be completed. Please contact the store."
+          : paymentStatus === "refunded"
+            ? "Order cancelled and refund completed."
+            : "Order cancelled.");
+    },
+    onSettled: () => { cancelingRef.current = false; },
+  });
 
   const currentStage = stages.indexOf(order.status);
   const editable = !isStaffView && order.status === "placed" && order.paymentMethod !== "card";
@@ -108,7 +104,6 @@ export default function OrderTracking({ order: initialOrder, staffHomeHref }: { 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !cancelingRef.current) {
         setCancelDialogOpen(false);
-        setCancelError("");
         return;
       }
 
@@ -140,19 +135,6 @@ export default function OrderTracking({ order: initialOrder, staffHomeHref }: { 
     };
   }, [cancelDialogOpen]);
 
-  useEffect(() => {
-    if (order.status !== "awaiting_payment") return;
-    const interval = window.setInterval(() => {
-      void fetch(`/api/orders/${order.id}`)
-        .then(async (response) => response.ok ? response.json() : null)
-        .then((data) => {
-          if (data?.order) setOrder((current) => keepOrderImages(data.order as Order, current));
-        })
-        .catch(() => undefined);
-    }, 3000);
-    return () => window.clearInterval(interval);
-  }, [order.id, order.status]);
-
   function startEditing() {
     setShippingName(order.shippingName);
     setShippingAddress(order.shippingAddress);
@@ -168,94 +150,35 @@ export default function OrderTracking({ order: initialOrder, staffHomeHref }: { 
     setEditing(true);
   }
 
-  async function saveChanges(event: FormEvent<HTMLFormElement>) {
+  function saveChanges(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
-    setSaving(true);
     const validItems = items.map((item) => ({
       productId: item.productId,
       quantity: Number(item.quantity),
     }));
     if (validItems.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) {
       setMessage("Each quantity must be a whole number between 1 and 99.");
-      setSaving(false);
       return;
     }
-
-    try {
-      const response = await fetch(`/api/orders/${order.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shippingName,
-          shippingAddress,
-          shippingCity,
-          paymentMethod,
-          items: validItems,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setMessage(data.error || "Could not update the order.");
-        return;
-      }
-      setOrder(keepOrderImages(data.order as Order, order));
-      setEditing(false);
-      setMessage("Order changes saved. The total was recalculated.");
-    } catch {
-      setMessage("Could not reach the server. Please try again.");
-    } finally {
-      setSaving(false);
-    }
+    save.mutate({ shippingName, shippingAddress, shippingCity, paymentMethod, items: validItems });
   }
 
-  async function submitCancelOrder() {
+  function submitCancelOrder() {
     if (cancelingRef.current) return;
-    cancelingRef.current = true;
-    setCanceling(true);
-    setCancelError("");
     setMessage("");
-    try {
-      const response = await fetch(`/api/orders/${order.id}/cancel`, { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) {
-        setCancelError(data.error || "Could not cancel the order. Please try again.");
-        return;
-      }
-      const updatedOrder = keepOrderImages(data.order as Order, order);
-      setOrder(updatedOrder);
-      setEditing(false);
-      setCancelDialogOpen(false);
-      setMessage(updatedOrder.paymentStatus === "refund_pending"
-        ? "Order cancelled. Stripe is processing your refund."
-        : updatedOrder.paymentStatus === "refund_failed"
-          ? "Order cancelled, but the refund could not be completed. Please contact the store."
-          : updatedOrder.paymentStatus === "refunded"
-            ? "Order cancelled and refund completed."
-            : "Order cancelled.");
-    } catch {
-      setCancelError("Could not reach the server. Please try again.");
-    } finally {
-      cancelingRef.current = false;
-      setCanceling(false);
-    }
+    cancel.mutate();
   }
 
   function closeCancelDialog() {
     if (cancelingRef.current) return;
     setCancelDialogOpen(false);
-    setCancelError("");
   }
 
   async function refreshStatus() {
-    try {
-      const response = await fetch(`/api/orders/${order.id}`);
-      const data = await response.json();
-      if (response.ok) setOrder(keepOrderImages(data.order as Order, order));
-      else setMessage(data.error || "Could not refresh the order.");
-    } catch {
-      setMessage("Could not refresh the order. Check your connection and try again.");
-    }
+    setMessage("");
+    // Without throwOnError a failed refresh would look like nothing happened.
+    await queryClient.refetchQueries({ queryKey }, { throwOnError: true }).catch((error: Error) => setMessage(error.message));
   }
 
   return (
@@ -306,7 +229,7 @@ export default function OrderTracking({ order: initialOrder, staffHomeHref }: { 
               {!editing ? <ul className="trackingItems">
                 {order.items.map((item) => <li key={item.id}>
                   <ResilientProductImage
-                    sources={item.imageCandidates ?? [item.thumbnail]}
+                    sources={item.imageCandidates}
                     alt={item.title}
                     width={72}
                     height={72}
@@ -328,7 +251,7 @@ export default function OrderTracking({ order: initialOrder, staffHomeHref }: { 
                 <ul className="editItemsList">
                   {items.map((item) => <li key={item.productId}><span>{item.title}</span><input aria-label={`Quantity for ${item.title}`} type="number" min={1} max={99} step={1} required value={item.quantity} onChange={(event) => setItems((current) => current.map((line) => line.productId === item.productId ? { ...line, quantity: event.target.value } : line))} /><button type="button" onClick={() => setItems((current) => current.filter((line) => line.productId !== item.productId))} disabled={items.length < 2}>Remove</button></li>)}
                 </ul>
-                <div className="editOrderActions"><button type="button" className="cancelEditButton" onClick={() => setEditing(false)}>Keep current order</button><button type="submit" className="saveEditButton" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button></div>
+                <div className="editOrderActions"><button type="button" className="cancelEditButton" onClick={() => setEditing(false)}>Keep current order</button><button type="submit" className="saveEditButton" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</button></div>
               </form>}
             </section>
           </div>
@@ -339,22 +262,22 @@ export default function OrderTracking({ order: initialOrder, staffHomeHref }: { 
               <div className="trackingTotal"><span>Total</span><strong>{formatPrice(order.total)}</strong></div>
               <p className="trackingPaymentNote">{paymentNote(order)}</p>
             </section>
-            {cancellable && !editing && <button ref={cancelTriggerRef} className="cancelOrderButton" type="button" onClick={() => { setCancelError(""); setCancelDialogOpen(true); }}>Cancel this order</button>}
+            {cancellable && !editing && <button ref={cancelTriggerRef} className="cancelOrderButton" type="button" onClick={() => { cancel.reset(); setCancelDialogOpen(true); }}>Cancel this order</button>}
             <Link className="backToMarket" href={homeHref}>{isStaffView ? "← Return to order queue" : "← Return to marketplace"}</Link>
           </aside>
         </div>
       </div>
       {cancelDialogOpen && <div className="cancelDialogBackdrop" onClick={(event) => { if (event.target === event.currentTarget) closeCancelDialog(); }}>
-        <section ref={cancelDialogRef} className="cancelDialog" role="alertdialog" aria-modal="true" aria-labelledby="cancelDialogTitle" aria-describedby="cancelDialogDescription" aria-busy={canceling}>
+        <section ref={cancelDialogRef} className="cancelDialog" role="alertdialog" aria-modal="true" aria-labelledby="cancelDialogTitle" aria-describedby="cancelDialogDescription" aria-busy={cancel.isPending}>
           <div className="cancelDialogIcon" aria-hidden="true">!</div>
           <p className="marketEyebrow">ORDER CANCELLATION</p>
           <h2 id="cancelDialogTitle">Cancel this order?</h2>
           <p className="cancelDialogDescription" id="cancelDialogDescription">You’re about to cancel order <strong>#{order.id}</strong>. This action can’t be undone.</p>
           <div className="cancelDialogOrder"><span>Order total</span><strong>{formatPrice(order.total)}</strong></div>
-          {cancelError && <p className="cancelDialogError" role="alert">{cancelError}</p>}
+          {cancel.isError && <p className="cancelDialogError" role="alert">{cancel.error.message}</p>}
           <div className="cancelDialogActions">
-            <button ref={keepOrderButtonRef} className="keepOrderButton" type="button" onClick={closeCancelDialog} disabled={canceling}>Keep my order</button>
-            <button className="confirmCancelButton" type="button" onClick={submitCancelOrder} disabled={canceling}>{canceling ? <><span className="cancelButtonSpinner" aria-hidden="true" />Cancelling…</> : "Yes, cancel order"}</button>
+            <button ref={keepOrderButtonRef} className="keepOrderButton" type="button" onClick={closeCancelDialog} disabled={cancel.isPending}>Keep my order</button>
+            <button className="confirmCancelButton" type="button" onClick={submitCancelOrder} disabled={cancel.isPending}>{cancel.isPending ? <><span className="cancelButtonSpinner" aria-hidden="true" />Cancelling…</> : "Yes, cancel order"}</button>
           </div>
           <p className="cancelDialogFootnote">You can close this window and continue tracking your order.</p>
         </section>

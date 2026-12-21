@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import AdminCoupons from "@/app/components/AdminCoupons";
-import { prisma } from "@/lib/prisma";
+import { getCoupons } from "@/lib/coupons";
+import { couponsQuery } from "@/lib/queries";
+import { createServerCache, WithServerCache } from "@/lib/server-cache";
 import { requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "MarketHub Admin | Coupons" };
 
 export default async function CouponsPage() {
   await requireRole("admin");
-  const coupons = await prisma.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }] });
-  return <AdminCoupons coupons={coupons} now={new Date()} />;
+  const cache = createServerCache();
+  cache.setQueryData(couponsQuery.queryKey, await getCoupons());
+  return <WithServerCache cache={cache}><AdminCoupons /></WithServerCache>;
 }

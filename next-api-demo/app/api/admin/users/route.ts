@@ -4,8 +4,8 @@ import { z } from "zod";
 import { createOpaqueToken } from "@/lib/auth-tokens";
 import { requireAdminApi } from "@/lib/admin-api";
 import { emailActionMarkup, getAppUrl, isEmailDeliveryConfigured, sendTransactionalEmail } from "@/lib/email";
-import { formatDate } from "@/lib/date-format";
 import { prisma } from "@/lib/prisma";
+import { getTeamMembers, teamMemberSelect, toTeamMember } from "@/lib/team";
 
 export const runtime = "nodejs";
 
@@ -20,28 +20,11 @@ function isUniqueConstraintError(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 }
 
-// Return only safe account fields; hashes and one-time tokens never reach the browser.
-function toMemberSummary(member: { id: number; name: string; email: string; role: string; createdAt: Date; emailVerifiedAt: Date | null }) {
-  return {
-    id: member.id,
-    name: member.name,
-    email: member.email,
-    role: member.role,
-    createdAt: formatDate(member.createdAt),
-    emailVerified: Boolean(member.emailVerifiedAt),
-  };
-}
-
 export async function GET() {
   const denied = await requireAdminApi();
   if (denied) return denied;
 
-  const members = await prisma.user.findMany({
-    where: { role: { in: ["admin", "staff"] } },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, email: true, role: true, createdAt: true, emailVerifiedAt: true },
-  });
-  return Response.json({ members: members.map(toMemberSummary) });
+  return Response.json({ members: await getTeamMembers() });
 }
 
 export async function POST(request: Request) {
@@ -71,7 +54,7 @@ export async function POST(request: Request) {
     const member = await prisma.$transaction(async (transaction) => {
       const created = await transaction.user.create({
         data: { name, email, passwordHash: initialPasswordHash, role },
-        select: { id: true, name: true, email: true, role: true, createdAt: true, emailVerifiedAt: true },
+        select: teamMemberSelect,
       });
       await transaction.passwordResetToken.create({ data: { userId: created.id, tokenHash, expiresAt } });
       return created;
@@ -93,7 +76,7 @@ export async function POST(request: Request) {
     });
 
     return Response.json({
-      member: toMemberSummary(member),
+      member: toTeamMember(member),
       emailSent: sent,
       ...(!sent && process.env.NODE_ENV !== "production" ? { setupUrl: setupUrl.toString() } : {}),
     }, { status: 201 });

@@ -5,6 +5,7 @@ import { cancelOrder } from "@/lib/order-cancellation";
 import { recordOrderStatus } from "@/lib/order-history";
 import { sendOrderStatusNotice } from "@/lib/order-notifications";
 import { isTeamRole } from "@/lib/roles";
+import { getStaffOrders, staffOrderInclude } from "@/lib/staff-orders";
 
 const statusSchema = z.object({
   orderId: z.coerce.number().int().positive(),
@@ -29,26 +30,7 @@ export async function GET(request: Request) {
   const user = await staffUser();
   if (!user) return Response.json({ error: "Staff access is required." }, { status: 403 });
 
-  const search = new URL(request.url).searchParams.get("search")?.trim().slice(0, 254) ?? "";
-  const orderNumber = /^(?:order\s*)?#?\s*(\d+)$/i.exec(search);
-  const parsedOrderId = orderNumber ? Number(orderNumber[1]) : NaN;
-  // Search in the database so older orders remain findable beyond the recent-order list.
-  const orderMatches = [
-    ...(Number.isSafeInteger(parsedOrderId) && parsedOrderId > 0 ? [{ id: parsedOrderId }] : []),
-    { trackingCode: { contains: search } },
-    { user: { is: { email: { contains: search } } } },
-  ];
-
-  const orders = await prisma.order.findMany({
-    where: {
-      status: { notIn: ["awaiting_payment", "cancellation_pending"] },
-      ...(search ? { OR: orderMatches } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: search ? 200 : 100,
-    include: { items: true, user: { select: { name: true, email: true } } },
-  });
-  return Response.json({ orders });
+  return Response.json({ orders: await getStaffOrders(new URL(request.url).searchParams.get("search") ?? "") });
 }
 
 export async function PATCH(request: Request) {
@@ -92,7 +74,7 @@ export async function PATCH(request: Request) {
     await recordOrderStatus(transaction, existing.id, result.data.status, user.id);
     const order = await transaction.order.findUnique({
       where: { id: existing.id },
-      include: { items: true, user: { select: { name: true, email: true } } },
+      include: staffOrderInclude,
     });
     return { order };
   });

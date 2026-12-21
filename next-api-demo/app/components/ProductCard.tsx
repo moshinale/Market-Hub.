@@ -24,16 +24,14 @@ function ProductCardImage({ product, loadFirst }: { product: Product; loadFirst:
 type ProductCardProps = {
   product: Product;
   user: StoreUser;
-  saved: boolean;
   // Staff see the card without the cart button.
   onAdd?: (product: Product) => void;
   addDisabled?: boolean;
   // Set for the cards at the top of the page, so their photos do not wait for scrolling.
   loadImageFirst?: boolean;
-  onWishlistChange?: (saved: boolean) => void;
 };
 
-export default function ProductCard({ product, user, saved, onAdd, addDisabled = false, loadImageFirst = false, onWishlistChange }: ProductCardProps) {
+export default function ProductCard({ product, user, onAdd, addDisabled = false, loadImageFirst = false }: ProductCardProps) {
   const buyable = canBuyProduct(product);
   const minimum = getMinimumQuantity(product);
   return (
@@ -43,7 +41,7 @@ export default function ProductCard({ product, user, saved, onAdd, addDisabled =
           {product.discountPercentage > 0 && <span className="discountBadge">-{Math.round(product.discountPercentage)}%</span>}
           <ProductCardImage product={product} loadFirst={loadImageFirst} />
         </Link>
-        <WishlistButton user={user} product={product} initialSaved={saved} onChange={onWishlistChange} />
+        <WishlistButton user={user} product={product} />
       </div>
       <div className="marketProductInfo">
         <span className="marketProductCategory">{product.category.replaceAll("-", " ")}</span>

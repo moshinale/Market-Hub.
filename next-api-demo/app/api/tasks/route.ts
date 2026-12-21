@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { getTasks } from "@/lib/tasks";
 import { z } from "zod";
 
 const createTaskSchema = z.object({
@@ -15,12 +16,7 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Sign in to view tasks." }, { status: 401 });
 
-  const tasks = await prisma.task.findMany({
-    where: user.role === "admin" ? undefined : { OR: [{ ownerId: user.id }, { ownerId: null }] },
-    orderBy: { createdAt: "desc" },
-  });
-
-  return Response.json({ tasks });
+  return Response.json({ tasks: await getTasks(user) });
 }
 
 export async function POST(request: Request) {
