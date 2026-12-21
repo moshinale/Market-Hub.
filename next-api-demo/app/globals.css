@@ -1560,7 +1560,8 @@ li button:last-of-type {
 .adminHomeBrand { display: flex; align-items: center; gap: 11px; padding: 2px 9px 30px; color: #fff; font-size: 19px; font-weight: 800; letter-spacing: -.04em; text-decoration: none; }
 .adminHomeBrand > span:last-child > span { color: #f39a61; }
 .adminHomeBrandMark { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 11px; background: #e87838; color: white; font-size: 17px; box-shadow: 0 7px 16px #e8783838; }
-.adminHomeNavGroup { display: grid; gap: 9px; }
+/* On short screens the links scroll, so the profile below them is never pushed off the screen. */
+.adminHomeNavGroup { display: grid; min-height: 0; align-content: start; gap: 9px; overflow-y: auto; }
 .adminHomeNavLabel { margin: 0; padding: 0 10px 4px; color: #82949e; font-size: 9px; font-weight: 800; letter-spacing: .15em; }
 .adminHomeNav { display: grid; gap: 5px; }
 .adminHomeNav a { display: flex; min-height: 43px; align-items: center; gap: 12px; padding: 0 11px; border: 1px solid transparent; border-radius: 9px; color: #b8c6cc; font-size: 12px; font-weight: 600; text-decoration: none; transition: background .15s ease, color .15s ease; }
@@ -1574,10 +1575,12 @@ li button:last-of-type {
 .adminHomeProfile > span:last-child { display: grid; min-width: 0; gap: 3px; }
 .adminHomeProfile strong { overflow: hidden; color: #f3f6f7; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .adminHomeProfile small { color: #9aabb3; font-size: 10px; }
-.adminHomeSignOut { width: 100%; padding: 8px 10px; border: 1px solid #3a515c; border-radius: 8px; background: transparent; color: #c3ced3; font: inherit; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
-.adminHomeSignOut:hover { border-color: #72858d; background: #203b47; color: #fff; }
+.adminHomeSignOut { min-height: 34px; padding: 0 13px; border: 0; border-radius: 8px; background: #c65d25; color: #fff; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.adminHomeSignOut:hover { background: #aa4d1e; }
 .adminHomeMain { min-width: 0; }
-.adminHomeTopbar { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 18px; padding: 0 38px; border-bottom: 1px solid #e4e8ea; background: #fff; }
+/* Leave room for the top bar when the page jumps to a section. */
+.adminHomeMain [id] { scroll-margin-top: 80px; }
+.adminHomeTopbar { position: sticky; z-index: 5; top: 0; display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 18px; padding: 0 38px; border-bottom: 1px solid #e4e8ea; background: #fff; }
 .adminHomeTopbar > div:first-child { display: flex; align-items: center; gap: 10px; font-size: 11px; }
 .adminHomeBreadcrumb { color: #859199; }
 .adminHomeBreadcrumbSlash { color: #bdc5ca; }
@@ -1709,7 +1712,6 @@ li button:last-of-type {
   .adminHomeNav { display: flex; overflow-x: auto; padding-bottom: 3px; }
   .adminHomeNav a { flex: 0 0 auto; }
   .adminHomeSidebarBottom { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; padding: 10px 5px 0; }
-  .adminHomeSignOut { width: auto; padding: 8px 13px; text-align: center; }
   .adminHomeTopbar { min-height: 55px; }
 }
 
@@ -1776,7 +1778,7 @@ li button:last-of-type {
 .chartTable { margin-top: 14px; }
 .chartTable summary { width: fit-content; color: #ad572b; font-size: 13px; font-weight: 700; cursor: pointer; }
 .chartTable .adminProductTableWrap { max-height: 320px; margin-top: 10px; overflow-y: auto; }
-.adminSearchForm { display: flex; align-items: end; gap: 10px; margin-bottom: 16px; }
+.adminSearchForm { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 16px; }
 .adminTableLink { color: #ad572b; font-size: 13px; font-weight: 700; text-decoration: none; }
 .adminTableLink:hover { text-decoration: underline; }
 .adminTeamYou { color: #66737b; font-size: 12px; }

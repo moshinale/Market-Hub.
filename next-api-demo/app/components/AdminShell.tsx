@@ -87,7 +87,6 @@ export default function AdminShell({ adminName, children }: { adminName: string;
             <span className="adminHomeAvatar">{initials || "A"}</span>
             <span><strong>{displayName}</strong><small>{pathname.startsWith("/dashboard/admin/account") ? "Account details" : "Administrator"}</small></span>
           </Link>
-          <button type="button" className="adminHomeSignOut" onClick={() => void logout()}>Sign out</button>
         </div>
       </aside>
 
@@ -99,6 +98,8 @@ export default function AdminShell({ adminName, children }: { adminName: string;
             <button className="adminRefreshButton" type="button" onClick={() => startRefresh(() => router.refresh())} disabled={isRefreshing}>
               <Icon name="refresh" />{isRefreshing ? "Refreshing" : "Refresh data"}
             </button>
+            {/* In the top bar, so it stays on screen however long the menu gets. */}
+            <button className="adminHomeSignOut" type="button" onClick={() => void logout()}>Sign out</button>
           </div>
         </header>
         {children}
