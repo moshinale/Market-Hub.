@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { z } from "zod";
 import { cancelOrder } from "@/lib/order-cancellation";
+import { recordOrderStatus } from "@/lib/order-history";
 import { sendOrderStatusNotice } from "@/lib/order-notifications";
 import { isTeamRole } from "@/lib/roles";
 
@@ -62,7 +63,7 @@ export async function PATCH(request: Request) {
 
   if (result.data.status === "cancelled") {
     // Cancelling also refunds paid card orders and returns reserved stock.
-    const cancellation = await cancelOrder(result.data.orderId, { allowedStatuses: staffCancellableStatuses });
+    const cancellation = await cancelOrder(result.data.orderId, { actorId: user.id, allowedStatuses: staffCancellableStatuses });
     if ("error" in cancellation) return Response.json({ error: cancellation.error }, { status: cancellation.status });
     return Response.json({ order: cancellation.order });
   }
@@ -88,6 +89,7 @@ export async function PATCH(request: Request) {
       return { error: "The order status changed. Refresh the list and try again.", status: 409 as const };
     }
 
+    await recordOrderStatus(transaction, existing.id, result.data.status, user.id);
     const order = await transaction.order.findUnique({
       where: { id: existing.id },
       include: { items: true, user: { select: { name: true, email: true } } },

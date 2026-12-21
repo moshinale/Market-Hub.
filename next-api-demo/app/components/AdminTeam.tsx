@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 type TeamRole = "admin" | "staff";
 type TeamMember = { id: number; name: string; email: string; role: string; createdAt: string; emailVerified: boolean };
 
-export default function AdminTeam({ initialMembers }: { initialMembers: TeamMember[] }) {
+export default function AdminTeam({ currentUserId, initialMembers }: { currentUserId: number; initialMembers: TeamMember[] }) {
   const [members, setMembers] = useState(initialMembers);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -16,6 +16,7 @@ export default function AdminTeam({ initialMembers }: { initialMembers: TeamMemb
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
   const [setupUrl, setSetupUrl] = useState("");
+  const [changingId, setChangingId] = useState<number | null>(null);
 
   async function refreshMembers() {
     setRefreshing(true);
@@ -31,6 +32,34 @@ export default function AdminTeam({ initialMembers }: { initialMembers: TeamMemb
       setMessageIsError(true);
     } finally {
       setRefreshing(false);
+    }
+  }
+
+  async function changeRole(member: TeamMember, nextRole: TeamRole | "customer") {
+    const question = nextRole === "customer"
+      ? `Remove team access for ${member.name}? Their account stays as a customer account.`
+      : `Change ${member.name} to ${nextRole === "admin" ? "administrator" : "staff"}?`;
+    if (!window.confirm(`${question} They will be signed out.`)) return;
+    setChangingId(member.id);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/users/${member.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: nextRole }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The role could not be changed.");
+      setMembers((current) => nextRole === "customer"
+        ? current.filter((item) => item.id !== member.id)
+        : current.map((item) => item.id === member.id ? { ...item, role: nextRole } : item));
+      setMessage(nextRole === "customer" ? `${member.name} no longer has team access.` : `${member.name} is now ${nextRole === "admin" ? "an administrator" : "staff"}.`);
+      setMessageIsError(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The role could not be changed.");
+      setMessageIsError(true);
+    } finally {
+      setChangingId(null);
     }
   }
 
@@ -107,6 +136,12 @@ export default function AdminTeam({ initialMembers }: { initialMembers: TeamMemb
                   <span className="adminTeamAvatar" aria-hidden="true">{member.name.trim().slice(0, 1).toUpperCase() || "?"}</span>
                   <div className="adminTeamIdentity"><strong>{member.name}</strong><span>{member.email}</span><small>{member.role === "admin" ? "Administrator" : "Staff"} · Added {member.createdAt}</small></div>
                   <span className={`adminStatusBadge ${member.emailVerified ? "active" : "archived"}`}>{member.emailVerified ? "Verified" : "Setup pending"}</span>
+                  {member.id === currentUserId ? <small className="adminTeamYou">You</small> : (
+                    <div className="adminProductActions">
+                      <button type="button" disabled={changingId === member.id} onClick={() => void changeRole(member, member.role === "admin" ? "staff" : "admin")}>{member.role === "admin" ? "Make staff" : "Make administrator"}</button>
+                      <button className="archive" type="button" disabled={changingId === member.id} onClick={() => void changeRole(member, "customer")}>Remove access</button>
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

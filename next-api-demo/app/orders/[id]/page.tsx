@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import OrderTracking from "@/app/components/OrderTracking";
+import { hideStaffNames, orderTrackingInclude } from "@/lib/order-history";
 import { prisma } from "@/lib/prisma";
 import { isTeamRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
@@ -13,11 +14,12 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const id = Number(idText);
   if (!/^\d+$/.test(idText) || !Number.isSafeInteger(id) || id < 1) notFound();
 
-  const order = await prisma.order.findFirst({
+  const record = await prisma.order.findFirst({
     where: isTeamMember ? { id } : { id, userId: user.id },
-    include: { items: true },
+    include: orderTrackingInclude,
   });
-  if (!order) notFound();
+  if (!record) notFound();
+  const order = isTeamMember ? record : hideStaffNames(record);
 
   const products = await prisma.product.findMany({
     where: { id: { in: [...new Set(order.items.map((item) => item.productId))] } },
@@ -35,6 +37,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   return <OrderTracking userId={user.id} staffHomeHref={isTeamMember ? `/dashboard/${user.role}/orders` : undefined} order={{
     ...order,
     createdAt: order.createdAt.toISOString(),
+    statusEvents: order.statusEvents.map((event) => ({ ...event, createdAt: event.createdAt.toISOString() })),
     items: order.items.map((item) => ({
       ...item,
       imageCandidates: Array.from(new Set([...(productImages.get(item.productId) ?? []), item.thumbnail])),

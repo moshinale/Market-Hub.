@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { recordOrderStatus } from "@/lib/order-history";
 import { sendOrderConfirmation } from "@/lib/order-notifications";
+import { releaseOrder } from "@/lib/order-release";
 import { createStripeCheckoutSession, expireStripeCheckoutSession, isStripeConfigured } from "@/lib/stripe-payments";
 import {
   createTrackingCode,
@@ -61,7 +63,7 @@ export async function POST(request: Request) {
         const items = await getPricedOrderItems(result.data.items, transaction);
         await reserveProductStock(transaction, items);
 
-        return transaction.order.create({
+        const created = await transaction.order.create({
           data: {
             userId: user.id,
             status: result.data.paymentMethod === "card" ? "awaiting_payment" : "placed",
@@ -75,6 +77,8 @@ export async function POST(request: Request) {
           },
           include: { items: true },
         });
+        await recordOrderStatus(transaction, created.id, created.status, user.id);
+        return created;
       });
     } catch (error) {
       if (error instanceof InsufficientStockError || error instanceof ProductServiceError) {
@@ -110,11 +114,8 @@ export async function POST(request: Request) {
             data: { status: "cancelled", paymentStatus: "failed" },
           });
           if (stillPending.count !== 1) return;
-          for (const item of order.items) {
-            if (!item.inventoryReserved) continue;
-            await transaction.product.updateMany({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
-            await transaction.orderItem.update({ where: { id: item.id }, data: { inventoryReserved: false } });
-          }
+          await releaseOrder(transaction, order);
+          await recordOrderStatus(transaction, order.id, "cancelled");
         });
         console.error("[POST /api/orders] Could not start Stripe checkout:", error instanceof Error ? error.message : "unknown error");
         const message = process.env.NODE_ENV === "development" && error instanceof Error

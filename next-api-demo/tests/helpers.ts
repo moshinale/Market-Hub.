@@ -31,6 +31,8 @@ export function createOrder(input: {
   paymentMethod?: string;
   paymentStatus?: string;
   paymentIntentId?: string;
+  checkoutSessionId?: string;
+  createdAt?: Date;
 }) {
   const { productId, quantity = 1, ...order } = input;
   return prisma.order.create({

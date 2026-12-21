@@ -15,6 +15,8 @@ type OrderItem = {
   thumbnail: string;
   imageCandidates?: string[];
 };
+// actor is only sent to staff and admins.
+type StatusEvent = { status: string; createdAt: string; actor?: { name: string } | null };
 type Order = {
   id: number;
   trackingCode: string | null;
@@ -27,6 +29,7 @@ type Order = {
   shippingCity: string;
   createdAt: string;
   items: OrderItem[];
+  statusEvents: StatusEvent[];
 };
 type DraftItem = { productId: number; title: string; unitPrice: number; quantity: string };
 
@@ -45,6 +48,10 @@ function paymentNote(order: Order) {
 }
 const stages = ["placed", "confirmed", "processing", "shipped", "delivered"];
 const stageLabels = ["Order placed", "Confirmed", "Preparing", "Shipped", "Delivered"];
+
+function eventNote(event: StatusEvent) {
+  return `${formatDateTime(event.createdAt)}${event.actor ? ` by ${event.actor.name}` : ""}`;
+}
 
 function keepOrderImages(nextOrder: Order, previousOrder: Order): Order {
   return {
@@ -85,6 +92,7 @@ export default function OrderTracking({ order: initialOrder, userId, staffHomeHr
   const currentStage = stages.indexOf(order.status);
   const editable = !isStaffView && order.status === "placed" && order.paymentMethod !== "card";
   const cancellable = !isStaffView && (order.status === "placed" || order.status === "awaiting_payment");
+  const cancelledEvent = order.statusEvents.findLast((event) => event.status === "cancelled");
   const totalItems = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
@@ -282,15 +290,16 @@ export default function OrderTracking({ order: initialOrder, userId, staffHomeHr
               {order.status === "awaiting_payment" ? (
                 <div className="paymentPendingNotice" role="status">Waiting for Stripe to confirm your payment. This page refreshes automatically while checkout settles.</div>
               ) : order.status === "cancelled" ? (
-                <div className="cancelledNotice">This order was cancelled. If you need help, contact the marketplace team.</div>
+                <div className="cancelledNotice">This order was cancelled{cancelledEvent ? ` on ${eventNote(cancelledEvent)}` : ""}. If you need help, contact the marketplace team.</div>
               ) : (
                 <ol className="trackingTimeline">
                   {stageLabels.map((label, index) => {
                     const done = currentStage >= index;
                     const current = currentStage === index;
+                    const event = done ? order.statusEvents.findLast((item) => item.status === stages[index]) : undefined;
                     return <li className={`${done ? "done" : ""} ${current ? "current" : ""}`} key={label}>
                       <span className="timelineDot">{done ? "✓" : index + 1}</span>
-                      <span className="timelineText"><b>{label}</b><small>{current ? `Updated ${formatDateTime(order.createdAt)}` : done ? "Complete" : "Waiting for previous step"}</small></span>
+                      <span className="timelineText"><b>{label}</b><small>{event ? eventNote(event) : done ? "Complete" : "Waiting for previous step"}</small></span>
                     </li>;
                   })}
                 </ol>

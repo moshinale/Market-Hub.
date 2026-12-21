@@ -32,6 +32,7 @@ model User {
   createdAt          DateTime                  @default(now())
   tasks              Task[]
   orders             Order[]
+  orderStatusEvents  OrderStatusEvent[]
   addresses          Address[]
   emailToken         EmailVerificationToken?
   passwordResetToken PasswordResetToken?
@@ -53,8 +54,22 @@ model Order {
   createdAt       DateTime    @default(now())
   user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   items           OrderItem[]
+  statusEvents    OrderStatusEvent[]
 
   @@index([userId, createdAt])
+}
+
+// One row per status change. actorId is empty when Stripe made the change.
+model OrderStatusEvent {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  status    String
+  actorId   Int?
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
 }
 
 model Address {

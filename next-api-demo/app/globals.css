@@ -1735,3 +1735,65 @@ li button:last-of-type {
   .adminStatCard { min-height: 130px; }
   .adminHomeNav a { min-height: 39px; gap: 8px; padding: 0 9px; font-size: 10px; }
 }
+
+/* Sales analytics, customers, and shared pagination. */
+.analyticsRanges { display: flex; flex-wrap: wrap; gap: 8px; }
+.analyticsRanges a { padding: 9px 14px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #52606a; font-size: 13px; font-weight: 700; text-decoration: none; }
+.analyticsRanges a:hover { border-color: #c98051; }
+.analyticsRanges a.selected { border-color: #142a35; background: #142a35; color: #fff; }
+.adminStatsGrid .analyticsStat { min-height: 0; }
+.analyticsStat p { margin-top: 0; font-size: 13px; }
+.analyticsStat > span { color: #66737b; font-size: 12px; }
+.analyticsStat > .changeUp { color: #2b7749; }
+.analyticsStat > .changeDown { color: #a93b31; }
+.analyticsPending { margin: 0; color: #5f6d76; font-size: 13px; }
+.analyticsPanels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.analyticsFootnote { margin: 0; color: #66737b; font-size: 12px; }
+.analyticsBars { display: grid; gap: 15px; margin: 0; }
+.analyticsBars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 0; border: 0; background: transparent; }
+.analyticsBarLabel { overflow: hidden; color: #34434b; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.analyticsBarValue { display: flex; align-items: baseline; gap: 9px; }
+.analyticsBarValue small { color: #66737b; font-size: 12px; }
+.analyticsBarValue strong { color: #23333c; font-size: 13px; }
+.analyticsBarTrack { height: 8px; grid-column: 1 / -1; }
+.analyticsBarTrack span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #d9601a; }
+.revenueChart { position: relative; height: 270px; border-radius: 6px; }
+.revenueChartGrid { position: absolute; inset: 8px 0 28px; display: flex; flex-direction: column; justify-content: space-between; }
+.revenueChartGrid div { position: relative; height: 0; margin-left: 62px; border-top: 1px solid #e6eaec; }
+.revenueChartGrid span { position: absolute; top: -8px; right: calc(100% + 10px); color: #66737b; font-size: 12px; white-space: nowrap; }
+.revenueChartBars { position: absolute; inset: 8px 0 28px 62px; display: flex; }
+.revenueChartBand { position: relative; display: flex; min-width: 0; flex: 1; align-items: end; justify-content: center; }
+.revenueChartBand.active { background: #1a29330a; }
+.revenueChartBand > div { width: calc(100% - 2px); max-width: 24px; border-radius: 4px 4px 0 0; background: #d9601a; }
+.revenueChartBand.active > div { background: #b84d10; }
+.revenueChartBand small { position: absolute; top: calc(100% + 8px); left: 50%; color: #66737b; font-size: 12px; white-space: nowrap; transform: translateX(-50%); }
+.revenueChartTooltip { position: absolute; z-index: 2; top: 0; display: grid; visibility: hidden; gap: 3px; padding: 9px 12px; border: 1px solid #dfe5e8; border-radius: 8px; background: #fff; box-shadow: 0 8px 20px #1a29331f; pointer-events: none; transform: translateX(-50%); white-space: nowrap; }
+.revenueChartTooltip.visible { visibility: visible; }
+.revenueChartTooltip strong { color: #20313b; font-size: 15px; }
+.revenueChartTooltip span { color: #5f6d76; font-size: 12px; }
+.chartTable { margin-top: 14px; }
+.chartTable summary { width: fit-content; color: #ad572b; font-size: 13px; font-weight: 700; cursor: pointer; }
+.chartTable .adminProductTableWrap { max-height: 320px; margin-top: 10px; overflow-y: auto; }
+.adminSearchForm { display: flex; align-items: end; gap: 10px; margin-bottom: 16px; }
+.adminTableLink { color: #ad572b; font-size: 13px; font-weight: 700; text-decoration: none; }
+.adminTableLink:hover { text-decoration: underline; }
+.adminTeamYou { color: #66737b; font-size: 12px; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 22px; font-size: 13px; }
+.pagination b { color: #394650; }
+.pagination a { padding: 9px 13px; border: 1px solid #dce2e5; border-radius: 8px; background: #fff; color: #a14b1b; font-weight: 700; text-decoration: none; }
+.pagination a:hover { border-color: #c98051; }
+.pagination span { padding: 9px 13px; color: #98a2a9; }
+
+:root[data-theme="dark"] :is(.analyticsRanges a, .pagination a, .revenueChartTooltip) { border-color: var(--theme-border); background: var(--theme-raised); color: var(--theme-text); }
+:root[data-theme="dark"] .analyticsRanges a.selected { border-color: #ef9458; background: #3b2b22; color: #ffc18f; }
+:root[data-theme="dark"] :is(.analyticsBarLabel, .analyticsBarValue strong, .revenueChartTooltip strong, .pagination b) { color: var(--theme-text); }
+:root[data-theme="dark"] :is(.analyticsBarValue small, .analyticsStat > span, .analyticsPending, .analyticsFootnote, .revenueChartGrid span, .revenueChartBand small, .revenueChartTooltip span, .adminTeamYou) { color: var(--theme-muted); }
+:root[data-theme="dark"] .analyticsStat > .changeUp { color: #8ee0a4; }
+:root[data-theme="dark"] .analyticsStat > .changeDown { color: #ff9c91; }
+:root[data-theme="dark"] .revenueChartGrid div { border-color: var(--theme-border); }
+:root[data-theme="dark"] .revenueChartBand.active { background: #ffffff0d; }
+:root[data-theme="dark"] .revenueChartBand.active > div { background: #f08a4b; }
+:root[data-theme="dark"] :is(.adminTableLink, .chartTable summary) { color: #efa26d; }
+
+@media (max-width: 1120px) { .analyticsPanels { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .revenueChartBand small { font-size: 11px; } }

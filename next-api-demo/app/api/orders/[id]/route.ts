@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { hideStaffNames, orderTrackingInclude } from "@/lib/order-history";
 import { isTeamRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 import {
@@ -32,10 +33,10 @@ export async function GET(_request: Request, context: RouteContext<"/api/orders/
   // Staff can read any order; customers can only read their own.
   const order = await prisma.order.findFirst({
     where: isTeamRole(user.role) ? { id } : { id, userId: user.id },
-    include: { items: true },
+    include: orderTrackingInclude,
   });
   if (!order) return Response.json({ error: "Order not found." }, { status: 404 });
-  return Response.json({ order });
+  return Response.json({ order: isTeamRole(user.role) ? order : hideStaffNames(order) });
 }
 
 export async function PATCH(request: Request, context: RouteContext<"/api/orders/[id]">) {
@@ -165,13 +166,13 @@ export async function PATCH(request: Request, context: RouteContext<"/api/orders
 
       const refreshedOrder = await transaction.order.findUnique({
         where: { id },
-        include: { items: true },
+        include: orderTrackingInclude,
       });
       if (!refreshedOrder) throw new OrderEditError("Order not found.", 404);
       return refreshedOrder;
     });
 
-    return Response.json({ order: updatedOrder });
+    return Response.json({ order: hideStaffNames(updatedOrder) });
   } catch (error) {
     if (error instanceof OrderEditError) {
       return Response.json({ error: error.message }, { status: error.status });

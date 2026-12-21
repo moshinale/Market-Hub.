@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/session";
 import { cancelOrder } from "@/lib/order-cancellation";
+import { hideStaffNames } from "@/lib/order-history";
 
 type CancelRouteContext = { params: Promise<{ id: string }> };
 
@@ -13,7 +14,7 @@ export async function POST(_request: Request, context: CancelRouteContext) {
   }
 
   // Customers can cancel their own order until staff confirm it.
-  const result = await cancelOrder(id, { userId: user.id, allowedStatuses: ["awaiting_payment", "placed"] });
+  const result = await cancelOrder(id, { actorId: user.id, userId: user.id, allowedStatuses: ["awaiting_payment", "placed"] });
   if ("error" in result) return Response.json({ error: result.error }, { status: result.status });
-  return Response.json({ order: result.order });
+  return Response.json({ order: hideStaffNames(result.order) });
 }

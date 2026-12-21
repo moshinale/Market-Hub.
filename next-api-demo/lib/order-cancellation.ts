@@ -1,7 +1,11 @@
+import { orderTrackingInclude, recordOrderStatus } from "@/lib/order-history";
+import { releaseOrder } from "@/lib/order-release";
 import { prisma } from "@/lib/prisma";
 import { expireStripeCheckoutSession, refundStripePayment } from "@/lib/stripe-payments";
 
 type CancelOptions = {
+  // The signed-in person cancelling, saved in the order history.
+  actorId: number;
   // Customers may only cancel their own orders; staff leave this out.
   userId?: number;
   // The order statuses this person is allowed to cancel from.
@@ -10,7 +14,7 @@ type CancelOptions = {
 
 // Customers and staff share this flow, so a paid card order is always refunded
 // before it is marked cancelled and its stock is returned.
-export async function cancelOrder(id: number, { userId, allowedStatuses }: CancelOptions) {
+export async function cancelOrder(id: number, { actorId, userId, allowedStatuses }: CancelOptions) {
   const ownership = userId === undefined ? {} : { userId };
   const order = await prisma.order.findFirst({ where: { id, ...ownership } });
   if (!order) return { error: "Order not found.", status: 404 };
@@ -78,18 +82,15 @@ export async function cancelOrder(id: number, { userId, allowedStatuses }: Cance
       },
     });
 
-    for (const item of current.items) {
-      if (!item.inventoryReserved) continue;
-      await transaction.product.updateMany({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
-      await transaction.orderItem.update({ where: { id: item.id }, data: { inventoryReserved: false } });
-    }
-    return transaction.order.findUnique({ where: { id }, include: { items: true } });
+    await releaseOrder(transaction, current);
+    await recordOrderStatus(transaction, id, "cancelled", actorId);
+    return transaction.order.findUnique({ where: { id }, include: orderTrackingInclude });
   });
   if (cancelled) return { order: cancelled };
 
   // A Stripe expiry webhook may have completed the same cancellation first.
   // Return the persisted order so the client can render the final state safely.
-  const latest = await prisma.order.findUnique({ where: { id }, include: { items: true } });
+  const latest = await prisma.order.findUnique({ where: { id }, include: orderTrackingInclude });
   if (latest?.status === "cancelled") return { order: latest };
   return { error: "The order changed while cancellation was processing. Refresh and check its latest status.", status: 409 };
 }

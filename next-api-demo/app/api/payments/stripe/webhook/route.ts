@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { recordOrderStatus } from "@/lib/order-history";
 import { sendOrderConfirmation } from "@/lib/order-notifications";
+import { releaseOrder } from "@/lib/order-release";
 import { verifyStripeSignature } from "@/lib/stripe-payments";
 
 export const runtime = "nodejs";
@@ -82,11 +84,16 @@ export async function POST(request: Request) {
     }
 
     const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
-    const updated = await prisma.order.updateMany({
-      where: { id: order.id, status: { in: ["awaiting_payment", "cancellation_pending"] }, paymentStatus: "pending" },
-      data: { status: "placed", paymentStatus: "paid", checkoutSessionId: session.id, paymentIntentId },
+    const confirmed = await prisma.$transaction(async (transaction) => {
+      const updated = await transaction.order.updateMany({
+        where: { id: order.id, status: { in: ["awaiting_payment", "cancellation_pending"] }, paymentStatus: "pending" },
+        data: { status: "placed", paymentStatus: "paid", checkoutSessionId: session.id, paymentIntentId },
+      });
+      if (updated.count !== 1) return false;
+      await recordOrderStatus(transaction, order.id, "placed");
+      return true;
     });
-    if (updated.count === 1) {
+    if (confirmed) {
       await sendOrderConfirmation({ ...order, status: "placed" }, order.user, process.env.APP_URL || request.url);
     }
     return Response.json({ received: true });
@@ -110,11 +117,8 @@ export async function POST(request: Request) {
         data: { status: "cancelled", paymentStatus: "expired", checkoutSessionId: session.id },
       });
       if (changed.count !== 1) return;
-      for (const item of order.items) {
-        if (!item.inventoryReserved) continue;
-        await transaction.product.updateMany({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
-        await transaction.orderItem.update({ where: { id: item.id }, data: { inventoryReserved: false } });
-      }
+      await releaseOrder(transaction, order);
+      await recordOrderStatus(transaction, order.id, "cancelled");
     });
   }
 

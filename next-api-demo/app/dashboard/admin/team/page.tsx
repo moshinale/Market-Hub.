@@ -4,14 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
 
 export default async function AdminTeamPage() {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const members = await prisma.user.findMany({
     where: { role: { in: ["admin", "staff"] } },
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, email: true, role: true, createdAt: true, emailVerifiedAt: true },
   });
 
-  return <AdminTeam initialMembers={members.map((member) => ({
+  return <AdminTeam currentUserId={admin.id} initialMembers={members.map((member) => ({
     id: member.id,
     name: member.name,
     email: member.email,
