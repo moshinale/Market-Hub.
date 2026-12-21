@@ -24,6 +24,8 @@ type Order = {
   paymentMethod: string;
   paymentStatus: string;
   total: number;
+  discount: number;
+  couponCode: string | null;
   shippingName: string;
   shippingAddress: string;
   shippingCity: string;
@@ -63,10 +65,10 @@ function keepOrderImages(nextOrder: Order, previousOrder: Order): Order {
   };
 }
 
-export default function OrderTracking({ order: initialOrder, userId, staffHomeHref }: { order: Order; userId: number; staffHomeHref?: string }) {
+export default function OrderTracking({ order: initialOrder, staffHomeHref }: { order: Order; staffHomeHref?: string }) {
   // staffHomeHref is set only for staff and admins, who get a read-only view of the order.
   const isStaffView = Boolean(staffHomeHref);
-  const homeHref = staffHomeHref ?? "/dashboard/customer";
+  const homeHref = staffHomeHref ?? "/shop";
   const [order, setOrder] = useState(initialOrder);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -137,14 +139,6 @@ export default function OrderTracking({ order: initialOrder, userId, staffHomeHr
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [cancelDialogOpen]);
-
-  useEffect(() => {
-    // Empty the cart only on the return trip from Stripe. Reopening an old paid order must not clear a new cart.
-    const returnedFromCheckout = new URLSearchParams(window.location.search).get("payment") === "success";
-    if (isStaffView || order.paymentStatus !== "paid" || !returnedFromCheckout) return;
-    localStorage.removeItem(`markethub-cart-${userId}`);
-    window.history.replaceState(null, "", window.location.pathname);
-  }, [isStaffView, order.paymentStatus, userId]);
 
   useEffect(() => {
     if (order.status !== "awaiting_payment") return;
@@ -341,7 +335,7 @@ export default function OrderTracking({ order: initialOrder, userId, staffHomeHr
 
           <aside className="orderSideColumn">
             <section className="trackingCard orderSummaryCard"><p className="marketEyebrow">ORDER SUMMARY</p><h2>Delivery &amp; payment</h2>
-              <dl><div><dt>Deliver to</dt><dd>{order.shippingName}</dd></div><div><dt>Address</dt><dd>{order.shippingAddress}<br />{order.shippingCity}</dd></div><div><dt>Payment</dt><dd>{paymentLabel(order.paymentMethod)}</dd></div><div><dt>Order date</dt><dd>{formatDate(order.createdAt)}</dd></div></dl>
+              <dl><div><dt>Deliver to</dt><dd>{order.shippingName}</dd></div><div><dt>Address</dt><dd>{order.shippingAddress}<br />{order.shippingCity}</dd></div><div><dt>Payment</dt><dd>{paymentLabel(order.paymentMethod)}</dd></div><div><dt>Order date</dt><dd>{formatDate(order.createdAt)}</dd></div>{order.discount > 0 && <div><dt>Coupon {order.couponCode}</dt><dd>−{formatPrice(order.discount)}</dd></div>}</dl>
               <div className="trackingTotal"><span>Total</span><strong>{formatPrice(order.total)}</strong></div>
               <p className="trackingPaymentNote">{paymentNote(order)}</p>
             </section>

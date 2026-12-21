@@ -1,6 +1,13 @@
-# Internship Task & Shop Demo
+# MarketHub: online shop internship project
 
-A full-stack learning project built with Next.js App Router, TypeScript, Prisma 7, and SQLite. It includes account registration and login, role-based dashboards, account-scoped tasks for staff/admin, and a Daraz/Amazon-inspired customer marketplace with admin product and inventory management, a persistent cart, checkout, and order history.
+A full-stack online shop built with Next.js App Router, TypeScript, Prisma 7, and SQLite.
+
+| Who | What they can do |
+| --- | --- |
+| Guest | Browse, search, and filter products, read reviews, and fill a cart without signing in |
+| Customer | Check out with coupons, track, edit, or cancel orders, keep a wishlist, and review products they received |
+| Staff | Move orders through fulfillment, cancel orders before shipping, and manage tasks |
+| Admin | Everything staff can do, plus sales analytics, products, stock, coupons, customers, and team roles |
 
 ## Requirements
 
@@ -47,12 +54,13 @@ Each `npm.cmd run dev` start creates a fresh local session ID, so signing in aga
 1. Open `/signup` and create an account with a name, email, and password of at least eight characters.
 2. Verify the email address. With Resend configured, open the emailed link. In local development without email settings, open the one-time link shown after signup.
 3. Open `/login` and sign in. NextAuth checks the verified account in SQLite, verifies the bcrypt password hash, and creates a protected session.
-4. The first local customer visit imports demo products into SQLite if the catalog is empty. Search by product, brand, or SKU; filter by category, stock, and sale status; sort results; or open product details. The cart is saved per account in this browser.
-5. Add delivery addresses from `/account`, or enter one during checkout. Choose cash on delivery, or choose card checkout after Stripe is configured.
-6. After an order, open `/orders/{id}` to track it. Cash-on-delivery orders can be edited while placed. Customers can cancel a paid card order until staff confirm it, which requests a Stripe refund.
+4. Open `/shop`. No account is needed to browse. The first local visit imports demo products into SQLite if the catalog is empty. Search by product, brand, or SKU; filter by category, stock, and sale status; sort results; or open product details. A guest's cart is kept in the browser and joins the account's saved cart at sign-in, so the cart follows the customer to other devices.
+5. Add delivery addresses from `/account`, or enter one during checkout. Choose cash on delivery, or choose card checkout after Stripe is configured. Enter a coupon code to get its discount.
+6. After an order, open `/orders/{id}` to track it. Each step shows when it happened. Cash-on-delivery orders can be edited while placed. Customers can cancel a paid card order until staff confirm it, which requests a Stripe refund.
 7. Staff or admin accounts can confirm, process, ship, and deliver orders, or cancel them any time before shipping. Cancelling a paid card order refunds it through Stripe, and delivering a cash order marks it paid. Customers receive an email after checkout and when the status changes to shipped or delivered, if email delivery is configured.
 8. `/account` lets a customer update their name or password, manage saved delivery addresses, and view recent order history. A password change signs out existing sessions.
-9. Sign out from the marketplace to end the current NextAuth session.
+9. Select the heart on a product to save it to `/wishlist`. After an order is delivered, its customer can rate and review the products in it.
+10. Sign out from the marketplace to end the current NextAuth session.
 
 New signups are customers by design. To make a local admin account, first create an account at `/signup`, then run `npm.cmd run db:make-admin -- you@example.com` with that account's email. Sign out and back in so the admin role is loaded into the session. After that, invite staff and other admins from `/dashboard/admin/team`. This helper is a local command, not a public endpoint; never expose a public role selector or allow self-selected roles in a real app.
 
@@ -65,6 +73,13 @@ New signups are customers by design. To make a local admin account, first create
 5. Use the stock column to see inventory levels. Archiving hides a product from the customer catalog but keeps it and its previous order snapshots in the database; an archived product can be restored later.
 
 The product catalog is stored in the SQLite `Product` table. In development, the first customer visit imports the sample catalog if the database has no products; an admin can also import it from the product page. Customer pages and checkout then read the local catalog. At checkout, the server rechecks the saved product price, minimum order quantity, and available stock, then decreases stock and saves the order in one database transaction. Editing an unprocessed order adjusts stock by the quantity difference. Cancelling an order returns its reserved stock.
+
+## Run the store as an admin
+
+- `/dashboard/admin/analytics` shows revenue, paid orders, average order, best sellers, and categories for 7, 30, or 90 days or 12 months. Revenue counts paid orders that were not cancelled, grouped by order date in UTC.
+- `/dashboard/admin/coupons` creates percentage or fixed-amount codes with an optional minimum order, use limit, and last day. Each customer can use a code once.
+- `/dashboard/admin/customers` finds a customer by name or email and shows their orders and total spent.
+- `/dashboard/admin/team` invites team members, switches them between staff and administrator, or removes their access. A role change signs that person out, and admins cannot change their own role.
 
 ## Customer account and security
 
@@ -116,18 +131,20 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 
 - `/account` (profile, password, saved addresses, and order history)
 - `/forgot-password`, `/reset-password`, `/verify-email`
-- `/` redirects to `/login`
+- `/` redirects to `/shop`
+- `/shop` (public marketplace with search, filters, cart, and checkout; staff and admins see a preview without a cart)
+- `/wishlist` (a customer's saved products)
 - `/signup`, `/login`
-- `/dashboard/customer` (marketplace, cart, checkout, and order history)
+- `/dashboard/customer` redirects to `/shop`
 - `/orders/1` (track and edit your order; read-only for staff and admins)
-- `/products/1` (product information, photos, specifications, reviews, and quantity-aware add to cart)
+- `/products/1` (public product information, photos, specifications, verified-buyer reviews, and quantity-aware add to cart)
 - `/dashboard/admin` (shop overview, inventory alerts, and recent orders)
 - `/dashboard/staff` (staff task manager)
 - `/dashboard/admin/products` (admin-only product catalog and inventory)
 - `/dashboard/staff/orders` (staff/admin order fulfillment)
 - `/tasks` (task manager page; requires sign-in)
-- `/shop` (short link to the customer marketplace)
-- `/dashboard/admin/team` (invite staff and administrators)
+- `/dashboard/admin/analytics`, `/dashboard/admin/coupons`, `/dashboard/admin/customers` (admin only)
+- `/dashboard/admin/team` (invite staff and administrators, and change roles)
 
 ### API
 
@@ -141,7 +158,14 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `POST /api/tasks` — create a task
 - `PATCH /api/tasks` — update `{ "id": 1, "title": "..." }`
 - `DELETE /api/tasks?id=1` — delete a task
-- `GET /api/products` - list active products saved in SQLite
+- `GET /api/products` - public product search with filters, sorting, and pages
+- `POST /api/products/{id}/reviews` - save your own review after delivery
+- `DELETE /api/reviews/{id}` - delete your own review, or any review as an admin
+- `GET/PUT/POST /api/cart` - read or replace the signed-in customer's saved cart, or merge a guest cart into it
+- `PUT/DELETE /api/wishlist/{productId}` - save or remove a product
+- `POST /api/coupons/check` - check a code against the cart
+- `POST /api/admin/coupons`, `PATCH /api/admin/coupons/{id}` - admin-only coupon creation, and switching a code on or off
+- `PATCH /api/admin/users/{id}` - admin-only role change
 - `GET /api/admin/products`, `POST /api/admin/products` - admin-only listing and product creation
 - `PATCH /api/admin/products/{id}`, `DELETE /api/admin/products/{id}` - edit or archive a product
 - `POST /api/admin/products/import-samples` - import samples into an empty catalog
@@ -154,7 +178,7 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `GET /api/hello` — health-style example endpoint
 - `GET /api/health` — database-aware hosting health check
 
-Authenticated APIs read sessions through `auth()` and `getCurrentUser`; role and ownership checks happen on the server. Client components share sign-in, sign-up, session state, and sign-out through `AuthProvider` and `useAuth()`. Checkout accepts product IDs and quantities from the browser, then recalculates prices and checks stock on the server. The cart is stored per account in browser local storage; user profiles, addresses, products, orders, payment state, tracking codes, and order-line snapshots are stored in SQLite.
+Authenticated APIs read sessions through `auth()` and `getCurrentUser`; role and ownership checks happen on the server. Client components share sign-in, sign-up, session state, and sign-out through `AuthProvider` and `useAuth()`. Checkout accepts product IDs and quantities from the browser, then recalculates prices and checks stock on the server. A guest's cart is stored in the browser; a customer's cart, wishlist, reviews, user profiles, addresses, products, orders, payment state, tracking codes, and order-line snapshots are stored in SQLite.
 
 ## Project layout
 
@@ -171,7 +195,12 @@ app/dashboard/admin/products/ Admin-only product and inventory management
 app/api/admin/products/ Admin-only catalog API
 lib/order-checkout.ts Server-side price, minimum quantity, and stock checks
 lib/order-cancellation.ts Shared cancel, refund, and restock flow
-tests/               Automated tests for orders, access, and login limits
+lib/catalog.ts       Product search, filters, sorting, and pages
+lib/coupons.ts       Coupon rules
+lib/reviews.ts       Verified-buyer reviews and product ratings
+lib/analytics.ts     Sales figures for the admin analytics page
+lib/order-history.ts Record of every order status change
+tests/               Automated tests for orders, access, shop features, and analytics
 public/              Static assets
 ```
 
@@ -180,7 +209,7 @@ public/              Static assets
 - **`DATABASE_URL` or database errors:** Make sure `.env` exists in this folder and contains `DATABASE_URL="file:./dev.db"`; run `npm.cmd run db:migrate`.
 - **Prisma Client cannot be found:** Run `npm.cmd run db:generate`, then restart `npm.cmd run dev`.
 - **Address already in use:** Stop the other server using port 3000, or run `npm.cmd run dev -- --port 3001` and open port 3001.
-- **The product catalog is empty:** In development, refresh the customer dashboard with internet access to load the demo catalog. An admin can also import samples or add products manually. After products are saved, customer pages and checkout use the local database.
+- **The product catalog is empty:** In development, refresh `/shop` with internet access to load the demo catalog. An admin can also import samples or add products manually. After products are saved, customer pages and checkout use the local database.
 - **Prisma Studio says the `file:` protocol is unsupported:** Use `npm.cmd run db:make-admin -- you@example.com` to promote your existing local account. This project includes a local helper so admin setup does not depend on Studio.
 - **Authentication secret error:** Set `AUTH_SECRET` in `.env` locally and in the hosting provider's private environment settings. Generate a new random value for production.
 - **Card checkout is unavailable:** Set `APP_URL`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET`; configure the Stripe webhook path and events described above. Keep the keys server-only.

@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { CouponError, getCouponDiscount } from "@/lib/coupons";
+import { getOrderTotals } from "@/lib/order-totals";
 import { hideStaffNames, orderTrackingInclude } from "@/lib/order-history";
 import { isTeamRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 import {
-  getOrderTotal,
   getPricedOrderItems,
   InsufficientStockError,
   orderInputSchema,
@@ -147,6 +148,9 @@ export async function PATCH(request: Request, context: RouteContext<"/api/orders
         }
       }
 
+      // The coupon stays on the order, so its discount follows the new item total.
+      const coupon = order.couponCode ? await transaction.coupon.findUnique({ where: { code: order.couponCode } }) : null;
+      const discount = coupon ? getCouponDiscount(coupon, getOrderTotals(pricedItems).subtotal) : 0;
       const updateResult = await transaction.order.updateMany({
         where: { id, userId: user.id, status: "placed" },
         data: {
@@ -154,7 +158,8 @@ export async function PATCH(request: Request, context: RouteContext<"/api/orders
           shippingAddress: result.data.shippingAddress,
           shippingCity: result.data.shippingCity,
           paymentMethod: result.data.paymentMethod,
-          total: getOrderTotal(pricedItems),
+          discount,
+          total: getOrderTotals(pricedItems, discount).total,
         },
       });
       if (updateResult.count !== 1) throw new OrderEditError("This order can no longer be edited.", 409);
@@ -177,7 +182,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/orders
     if (error instanceof OrderEditError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    if (error instanceof InsufficientStockError || error instanceof ProductServiceError) {
+    if (error instanceof InsufficientStockError || error instanceof ProductServiceError || error instanceof CouponError) {
       return Response.json({ error: error.message }, { status: 409 });
     }
     console.error(`[PATCH /api/orders/${id}] Failed to edit order:`, error);

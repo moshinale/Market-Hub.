@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import { prisma } from "@/lib/prisma";
 
 const SAMPLE_PRODUCTS_URL = "https://dummyjson.com/products?limit=100";
@@ -72,28 +73,32 @@ export async function importSampleCatalogIfEmpty(): Promise<number | null> {
     }
 
     const inserted = await transaction.product.createMany({
-      data: parsed.data.map((product) => ({
-        id: product.id,
-        title: product.title,
-        description: product.description,
-        category: product.category,
-        brand: product.brand ?? null,
-        sku: product.sku || null,
-        price: product.price,
-        discountPercentage: product.discountPercentage,
-        rating: product.rating,
-        stock: Math.max(0, product.stock - (previouslySold.get(product.id) ?? 0)),
-        thumbnail: product.thumbnail,
-        imagesJson: JSON.stringify(product.images.length ? product.images : [product.thumbnail]),
-        warrantyInformation: product.warrantyInformation ?? null,
-        shippingInformation: product.shippingInformation ?? null,
-        returnPolicy: product.returnPolicy ?? null,
-        minimumOrderQuantity: product.minimumOrderQuantity,
-        weight: product.weight ?? null,
-        dimensionsJson: product.dimensions ? JSON.stringify(product.dimensions) : null,
-        reviewsJson: JSON.stringify(product.reviews),
-        isActive: true,
-      })),
+      data: parsed.data.map((product) => {
+        const stock = Math.max(0, product.stock - (previouslySold.get(product.id) ?? 0));
+        return {
+          id: product.id,
+          title: product.title,
+          description: product.description,
+          category: product.category,
+          brand: product.brand ?? null,
+          sku: product.sku || null,
+          price: product.price,
+          discountPercentage: product.discountPercentage,
+          rating: product.rating,
+          stock,
+          thumbnail: product.thumbnail,
+          imagesJson: JSON.stringify(product.images.length ? product.images : [product.thumbnail]),
+          warrantyInformation: product.warrantyInformation ?? null,
+          shippingInformation: product.shippingInformation ?? null,
+          returnPolicy: product.returnPolicy ?? null,
+          // Some samples ask for more than they have in stock, which nobody could buy.
+          minimumOrderQuantity: Math.min(product.minimumOrderQuantity, Math.max(1, stock), MAX_ORDER_QUANTITY),
+          weight: product.weight ?? null,
+          dimensionsJson: product.dimensions ? JSON.stringify(product.dimensions) : null,
+          reviewsJson: JSON.stringify(product.reviews),
+          isActive: true,
+        };
+      }),
     });
 
     if (orderIds.length > 0) {

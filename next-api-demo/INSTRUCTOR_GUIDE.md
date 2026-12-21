@@ -12,7 +12,7 @@ Use this as a quick map while opening the code. The comments added to the main h
 
 ## Database and validation
 
-- `prisma/schema.prisma` defines users, products, orders, addresses, tasks, verification/reset tokens, and login-attempt buckets.
+- `prisma/schema.prisma` defines users, products, orders, order status events, saved carts, wishlists, coupons, reviews, addresses, tasks, verification/reset tokens, and login-attempt buckets.
 - `lib/prisma.ts` builds a Prisma client with the SQLite driver adapter. `DATABASE_URL` selects the database file.
 - API handlers validate incoming JSON with Zod. Browser form checks help customers, but the server repeats validation because browser requests can be changed.
 - Passwords are bcrypt hashes. Email verification and password-reset URLs carry random one-time tokens; SQLite stores their SHA-256 hashes, not the usable token.
@@ -27,6 +27,25 @@ Use this as a quick map while opening the code. The comments added to the main h
 - `app/api/payments/stripe/webhook/route.ts` checks Stripe's signature, verifies the order and amount, and only then marks payment as paid. The browser's return page is not treated as proof of payment.
 - Staff order handlers allow only the next valid fulfillment status and send shipped/delivered notices when email is configured. Delivering a cash order also marks it paid.
 - `lib/order-cancellation.ts` is shared by customers and staff. It claims the order, asks Stripe for a refund when the card was charged, and only then returns the stock. If Stripe rejects the request, the order goes back to its previous status.
+
+## Public shop, search, and cart
+
+- `app/shop/page.tsx` runs on the server and does not require a login. The search text, filters, and page number live in the URL, so a result page can be shared and the Back button works.
+- `lib/catalog.ts` searches, sorts, and pages in the database, so the browser receives 24 products at a time instead of the whole catalog. User input is always passed as a query parameter, which prevents SQL injection.
+- `app/components/useCart.ts` keeps a guest's cart in the browser. At sign-in it merges into the account's cart through `app/api/cart/route.ts`. The cart stores only product IDs and quantities; prices are read again at checkout.
+- `lib/safe-path.ts` allows the login page to return people to a page on this site only, which prevents open-redirect links.
+
+## Coupons and reviews
+
+- `lib/coupons.ts` holds the rules: active, not expired, minimum order met, use limit not reached, and once per customer. The checkout page can preview a discount, but `app/api/orders/route.ts` checks the coupon again while it creates the order. Cancelling an order frees its coupon.
+- `lib/order-totals.ts` is shared by the browser and the server, so the displayed total and the charged total use the same calculation.
+- `lib/reviews.ts` accepts a review only from a customer with a delivered order containing that product, one review per customer per product. Ratings on products without real reviews are labelled as samples.
+
+## Admin tools and order history
+
+- `lib/order-history.ts` records each status change with its time and the person who made it, in the same transaction as the change. Customers see the times; only staff see the names.
+- `lib/analytics.ts` calculates revenue from orders that are paid and not cancelled. A cash order counts only after delivery, because that is when the money arrives.
+- `app/api/admin/users/[id]/route.ts` changes team roles. It raises the person's `sessionVersion`, so their old session stops working, and it refuses to change the admin's own role.
 
 ## Automated tests
 

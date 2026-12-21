@@ -1,27 +1,8 @@
-import MarketplaceDashboard from "@/app/components/MarketplaceDashboard";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/session";
-import { loadMarketplaceProducts } from "@/lib/products";
-import { isStripeConfigured } from "@/lib/stripe-payments";
-import { prisma } from "@/lib/prisma";
 
+// Customers shop at /shop. This address stays for old links and role redirects.
 export default async function CustomerDashboard() {
-  const user = await requireRole("customer");
-  const [{ products, error }, addresses] = await Promise.all([
-    loadMarketplaceProducts(),
-    prisma.address.findMany({
-      where: { userId: user.id },
-      orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
-      select: { id: true, label: true, recipientName: true, streetAddress: true, city: true, phone: true, isDefault: true },
-    }),
-  ]);
-
-  return (
-    <MarketplaceDashboard
-      user={{ id: user.id, name: user.name }}
-      initialProducts={products}
-      initialProductError={error}
-      cardPaymentsEnabled={isStripeConfigured()}
-      savedAddresses={addresses}
-    />
-  );
+  await requireRole("customer");
+  redirect("/shop");
 }

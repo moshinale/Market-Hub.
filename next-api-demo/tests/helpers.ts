@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 let counter = 0;
@@ -9,7 +10,7 @@ export function createUser(role: "customer" | "staff" | "admin" = "customer") {
   });
 }
 
-export function createProduct(overrides: { stock?: number; minimumOrderQuantity?: number; price?: number } = {}) {
+export function createProduct(overrides: Partial<Prisma.ProductCreateInput> = {}) {
   return prisma.product.create({
     data: {
       title: "Test product",

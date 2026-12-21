@@ -1,7 +1,6 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { importSampleCatalogIfEmpty } from "@/lib/sample-catalog";
 import type { Product } from "@/types/product";
 import type { Product as DatabaseProduct } from "@/generated/prisma/client";
 
@@ -24,7 +23,9 @@ export function toProductView(product: DatabaseProduct): Product {
     sku: product.sku,
     price: product.price,
     discountPercentage: product.discountPercentage,
-    rating: product.rating,
+    // Real customer ratings replace the sample rating as soon as there is one.
+    rating: product.reviewAverage ?? product.rating,
+    reviewCount: product.reviewCount,
     stock: product.stock,
     thumbnail: product.thumbnail,
     images: parseJson<string[]>(product.imagesJson, [product.thumbnail]),
@@ -44,35 +45,6 @@ export function toProductView(product: DatabaseProduct): Product {
     reviews: parseJson<Product["reviews"]>(product.reviewsJson, []),
     isActive: product.isActive,
   };
-}
-
-export async function loadMarketplaceProducts(): Promise<{
-  products: Product[];
-  error: string;
-}> {
-  try {
-    let records = await prisma.product.findMany({
-      where: { isActive: true },
-      orderBy: { id: "asc" },
-    });
-
-    // Keep local demo installs ready to browse: seed once if no products have been added.
-    // Production catalogs remain explicitly managed by administrators.
-    if (records.length === 0 && process.env.NODE_ENV === "development") {
-      await importSampleCatalogIfEmpty();
-      records = await prisma.product.findMany({
-        where: { isActive: true },
-        orderBy: { id: "asc" },
-      });
-    }
-
-    return { products: records.map(toProductView), error: "" };
-  } catch {
-    return {
-      products: [],
-      error: "Products could not be loaded from the shop database.",
-    };
-  }
 }
 
 export async function getActiveProductById(id: number) {

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { GET as listTeam, POST as inviteMember } from "@/app/api/admin/users/route";
 import { GET as readOrder } from "@/app/api/orders/[id]/route";
 import OrderPage from "@/app/orders/[id]/page";
+import CustomerDashboard from "@/app/dashboard/customer/page";
 import ShopPage from "@/app/shop/page";
+import { getSafePath } from "@/lib/safe-path";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requireRole } from "@/lib/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
@@ -72,7 +74,35 @@ describe("order tracking access", () => {
   });
 });
 
-it("/shop sends customers to the full storefront", async () => {
-  vi.mocked(requireRole).mockResolvedValue(await createUser());
-  await expect((async () => ShopPage())()).rejects.toThrow("redirect:/dashboard/customer");
+describe("public shop", () => {
+  const openShop = () => ShopPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) });
+
+  it("opens for guests without any customer data", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    const product = await createProduct();
+    const customer = await createUser();
+    await createOrder({ userId: customer.id, productId: product.id });
+    const { props } = await openShop();
+    expect(props.user).toBeNull();
+    expect(props.catalog.products.map((item: { id: number }) => item.id)).toEqual([product.id]);
+    expect(props).toMatchObject({ recentOrders: [], addresses: [], wishlistIds: [] });
+  });
+
+  it("opens as a preview for administrators", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(await createUser("admin"));
+    expect((await openShop()).props.user.role).toBe("admin");
+  });
+
+  it("is where the old customer dashboard address leads", async () => {
+    vi.mocked(requireRole).mockResolvedValue(await createUser());
+    await expect((async () => CustomerDashboard())()).rejects.toThrow("redirect:/shop");
+  });
+});
+
+it.each([
+  ["/products/5", "/products/5"], ["/shop?page=2#catalog", "/shop?page=2#catalog"],
+  ["//evil.example", null], ["/\\evil.example", null], ["/\t/evil.example", null], ["/.//evil.example", null],
+  ["https://evil.example", null], ["javascript:alert(1)", null], [undefined, null],
+])("after sign-in, %s leads to %s", (input, expected) => {
+  expect(getSafePath(input)).toBe(expected);
 });

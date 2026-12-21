@@ -4,8 +4,8 @@ import ThemeSwitcher from "@/app/components/ThemeSwitcher";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Internship Task & Shop Demo",
-  description: "A Next.js learning project with authentication, tasks, and a sample shop.",
+  title: "MarketHub",
+  description: "An online shop with a storefront, order tracking, and store management.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

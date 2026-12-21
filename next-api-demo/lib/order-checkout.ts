@@ -1,18 +1,22 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
+import { getSalePrice } from "@/lib/order-totals";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
+
+export const orderItemsSchema = z.array(z.object({
+  productId: z.coerce.number().int().positive(),
+  quantity: z.coerce.number().int().min(1).max(MAX_ORDER_QUANTITY),
+})).min(1).max(50);
 
 export const orderInputSchema = z.object({
   shippingName: z.string().trim().min(2).max(100),
   shippingAddress: z.string().trim().min(5).max(240),
   shippingCity: z.string().trim().min(2).max(100),
   paymentMethod: z.enum(["cod", "card", "card_demo"]),
-  items: z.array(z.object({
-    productId: z.coerce.number().int().positive(),
-    quantity: z.coerce.number().int().min(1).max(MAX_ORDER_QUANTITY),
-  })).min(1).max(50),
+  couponCode: z.string().trim().max(30).optional(),
+  items: orderItemsSchema,
 }).superRefine((value, context) => {
   const ids = value.items.map((item) => item.productId);
   if (new Set(ids).size !== ids.length) {
@@ -57,7 +61,7 @@ export async function getPricedOrderItems(
       throw new ProductServiceError(`${product.title} has a minimum order of ${minimum}.`);
     }
 
-    const unitPrice = Math.round(product.price * (1 - product.discountPercentage / 100) * 100) / 100;
+    const unitPrice = getSalePrice(product);
     return { productId, title: product.title, unitPrice, quantity, thumbnail: product.thumbnail };
   });
 }
@@ -79,12 +83,6 @@ export async function reserveProductStock(database: ProductTransaction, items: P
       throw new InsufficientStockError(`Only ${product.stock} of ${product.title} are currently available.`);
     }
   }
-}
-
-export function getOrderTotal(items: PricedOrderItem[]) {
-  const subtotal = Math.round(items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0) * 100) / 100;
-  const delivery = subtotal === 0 || subtotal >= 50 ? 0 : 5.99;
-  return Math.round((subtotal + delivery) * 100) / 100;
 }
 
 export function createTrackingCode() {

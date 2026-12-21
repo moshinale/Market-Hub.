@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { removeFromSavedCart } from "@/lib/cart";
 import { recordOrderStatus } from "@/lib/order-history";
 import { sendOrderConfirmation } from "@/lib/order-notifications";
 import { releaseOrder } from "@/lib/order-release";
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       });
       if (updated.count !== 1) return false;
       await recordOrderStatus(transaction, order.id, "placed");
+      await removeFromSavedCart(transaction, order.userId, order.items);
       return true;
     });
     if (confirmed) {

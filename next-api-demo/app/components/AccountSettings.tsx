@@ -44,7 +44,7 @@ export default function AccountSettings({
   const [busy, setBusy] = useState("");
   const [addressDraft, setAddressDraft] = useState<AddressDraft>(emptyAddress);
   const [deleteAddressId, setDeleteAddressId] = useState<number | null>(null);
-  const dashboardHref = user.role === "admin" ? "/dashboard/admin" : user.role === "staff" ? "/dashboard/staff" : "/dashboard/customer";
+  const dashboardHref = user.role === "admin" ? "/dashboard/admin" : user.role === "staff" ? "/dashboard/staff" : "/shop";
   const dashboardLabel = user.role === "admin" ? "Admin dashboard" : user.role === "staff" ? "Staff dashboard" : "Back to shop";
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -176,6 +176,7 @@ export default function AccountSettings({
         <Link className="accountBrand" href={dashboardHref}><span>Market</span>Hub</Link>
         <nav aria-label="Account navigation">
           <Link href={dashboardHref}>{dashboardLabel}</Link>
+          {user.role === "customer" && <Link href="/wishlist">Wishlist</Link>}
           <a href="#account-orders">Order history</a>
         </nav>
       </header>}

@@ -33,6 +33,9 @@ model User {
   tasks              Task[]
   orders             Order[]
   orderStatusEvents  OrderStatusEvent[]
+  reviews            Review[]
+  wishlistItems      WishlistItem[]
+  cartItems          CartItem[]
   addresses          Address[]
   emailToken         EmailVerificationToken?
   passwordResetToken PasswordResetToken?
@@ -43,6 +46,9 @@ model Order {
   userId          Int
   status          String      @default("placed")
   total           Float
+  // The amount already taken off total, and the coupon it came from.
+  discount        Float       @default(0)
+  couponCode      String?
   paymentMethod   String      @default("cod")
   paymentStatus   String      @default("pending")
   checkoutSessionId String?   @unique
@@ -57,6 +63,7 @@ model Order {
   statusEvents    OrderStatusEvent[]
 
   @@index([userId, createdAt])
+  @@index([couponCode])
 }
 
 // One row per status change. actorId is empty when Stripe made the change.
@@ -150,10 +157,67 @@ model Product {
   minimumOrderQuantity  Int      @default(1)
   weight                Float?
   dimensionsJson        String?
+  // Sample reviews that came with the demo catalog. Real ones are in the Review table.
   reviewsJson           String   @default("[]")
+  // Kept in step with the Review table so the catalog can sort by rating.
+  reviewCount           Int      @default(0)
+  reviewAverage         Float?
   isActive              Boolean  @default(true)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
+  reviews               Review[]
+  wishlistItems         WishlistItem[]
+  cartItems             CartItem[]
 
   @@index([isActive, category])
+}
+
+// One review per customer and product, allowed only after a delivered order.
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  userId    Int
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+}
+
+model WishlistItem {
+  userId    Int
+  productId Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+}
+
+// Only the quantity is stored. Prices always come from Product.
+model CartItem {
+  userId    Int
+  productId Int
+  quantity  Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+}
+
+model Coupon {
+  id              Int       @id @default(autoincrement())
+  code            String    @unique
+  type            String    @default("percent")
+  value           Float
+  minimumSubtotal Float     @default(0)
+  maxUses         Int?
+  usedCount       Int       @default(0)
+  expiresAt       DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
 }

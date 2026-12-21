@@ -13,7 +13,7 @@ function emailError(value: string) {
   return "";
 }
 
-export default function LoginPage({ verificationNotice = "" }: { verificationNotice?: string }) {
+export default function LoginPage({ verificationNotice = "", nextPath = null }: { verificationNotice?: string; nextPath?: string | null }) {
   const router = useRouter();
   const { login } = useAuth();
   const [message, setMessage] = useState(verificationNotice);
@@ -41,7 +41,9 @@ export default function LoginPage({ verificationNotice = "" }: { verificationNot
         setMessage(result.error);
         return;
       }
-      router.replace(`/dashboard/${result.user?.role ?? "customer"}`);
+      // Return to the page that asked for sign-in, or open this account's home page.
+      const role = result.user?.role ?? "customer";
+      router.replace(nextPath ?? (role === "customer" ? "/shop" : `/dashboard/${role}`));
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -132,7 +134,7 @@ export default function LoginPage({ verificationNotice = "" }: { verificationNot
           <div className="authFootnote"><span aria-hidden="true">🔒</span> Your password is protected with secure encryption.</div>
           <p className="authSwitch">New to MarketHub? <Link href="/signup">Create an account <span aria-hidden="true">→</span></Link></p>
           <p className="authSwitch"><Link href="/forgot-password">Forgot password?</Link><span aria-hidden="true"> · </span><Link href="/verify-email">Resend verification email</Link></p>
-          <p className="authCustomerNote">This sign-in opens your customer marketplace dashboard.</p>
+          <p className="authSwitch"><Link href="/shop">Browse the shop without signing in</Link></p>
         </div>
       </section>
     </main>

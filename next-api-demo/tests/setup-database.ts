@@ -34,6 +34,7 @@ beforeEach(async () => {
   await prisma.product.deleteMany();
   await prisma.user.deleteMany();
   await prisma.loginAttempt.deleteMany();
+  await prisma.coupon.deleteMany();
 });
 
 afterAll(async () => {

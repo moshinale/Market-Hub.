@@ -38,7 +38,7 @@ export async function createStripeCheckoutSession(input: {
   userId: number;
   email: string;
   items: StripeLineItem[];
-  total: number;
+  discount: number;
   deliveryFee: number;
 }) {
   const baseUrl = getConfiguredAppOrigin();
@@ -65,6 +65,13 @@ export async function createStripeCheckoutSession(input: {
     form.set(`line_items[${index}][price_data][currency]`, "usd");
     form.set(`line_items[${index}][price_data][unit_amount]`, String(Math.round(input.deliveryFee * 100)));
     form.set(`line_items[${index}][price_data][product_data][name]`, "Delivery");
+  }
+
+  if (input.discount > 0) {
+    // Stripe has no negative line items, so the discount is sent as a single-use Stripe coupon.
+    const coupon = new URLSearchParams({ amount_off: String(Math.round(input.discount * 100)), currency: "usd", duration: "once", max_redemptions: "1", name: "MarketHub coupon" });
+    const { id } = await stripeRequest<{ id: string }>("coupons", coupon, `markethub-coupon-${input.orderId}`);
+    form.set("discounts[0][coupon]", id);
   }
 
   const session = await stripeRequest<StripeSession>("checkout/sessions", form, `markethub-order-${input.orderId}`);

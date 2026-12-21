@@ -8,6 +8,8 @@ export type Product = {
   price: number;
   discountPercentage: number;
   rating: number;
+  // Verified reviews from real customers; sample reviews are not counted.
+  reviewCount?: number;
   stock: number;
   thumbnail: string;
   images?: string[];

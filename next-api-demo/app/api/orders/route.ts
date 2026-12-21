@@ -1,18 +1,20 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { claimCoupon, CouponError, findUsableCoupon, getCouponDiscount } from "@/lib/coupons";
 import { recordOrderStatus } from "@/lib/order-history";
+import { removeFromSavedCart } from "@/lib/cart";
 import { sendOrderConfirmation } from "@/lib/order-notifications";
 import { releaseOrder } from "@/lib/order-release";
 import { createStripeCheckoutSession, expireStripeCheckoutSession, isStripeConfigured } from "@/lib/stripe-payments";
 import {
   createTrackingCode,
-  getOrderTotal,
   getPricedOrderItems,
   InsufficientStockError,
   orderInputSchema,
   ProductServiceError,
   reserveProductStock,
 } from "@/lib/order-checkout";
+import { getOrderTotals } from "@/lib/order-totals";
 
 export const runtime = "nodejs";
 
@@ -63,11 +65,22 @@ export async function POST(request: Request) {
         const items = await getPricedOrderItems(result.data.items, transaction);
         await reserveProductStock(transaction, items);
 
+        const coupon = result.data.couponCode ? await findUsableCoupon(result.data.couponCode, user.id, transaction) : null;
+        const discount = coupon ? getCouponDiscount(coupon, getOrderTotals(items).subtotal) : 0;
+        if (coupon) await claimCoupon(coupon, transaction);
+        const { total } = getOrderTotals(items, discount);
+        // Stripe does not accept card payments below 50 cents.
+        if (result.data.paymentMethod === "card" && total < 0.5) {
+          throw new CouponError("This order is too small for card payment. Choose cash on delivery.");
+        }
+
         const created = await transaction.order.create({
           data: {
             userId: user.id,
             status: result.data.paymentMethod === "card" ? "awaiting_payment" : "placed",
-            total: getOrderTotal(items),
+            total,
+            discount,
+            couponCode: coupon?.code ?? null,
             paymentMethod: result.data.paymentMethod,
             trackingCode: createTrackingCode(),
             shippingName: result.data.shippingName,
@@ -78,10 +91,12 @@ export async function POST(request: Request) {
           include: { items: true },
         });
         await recordOrderStatus(transaction, created.id, created.status, user.id);
+        // Card orders keep the saved cart until Stripe confirms the payment.
+        if (created.status === "placed") await removeFromSavedCart(transaction, user.id, items);
         return created;
       });
     } catch (error) {
-      if (error instanceof InsufficientStockError || error instanceof ProductServiceError) {
+      if (error instanceof InsufficientStockError || error instanceof ProductServiceError || error instanceof CouponError) {
         return Response.json({ error: error.message }, { status: 409 });
       }
       throw error;
@@ -91,15 +106,14 @@ export async function POST(request: Request) {
       let createdSessionId: string | null = null;
       try {
         // Stripe receives server-priced lines; the browser is redirected to Stripe's hosted page.
-        const subtotal = Math.round(order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0) * 100) / 100;
-        const deliveryFee = Math.max(0, Math.round((order.total - subtotal) * 100) / 100);
+        const { delivery } = getOrderTotals(order.items, order.discount);
         const session = await createStripeCheckoutSession({
           orderId: order.id,
           userId: user.id,
           email: user.email,
           items: order.items,
-          total: order.total,
-          deliveryFee,
+          discount: order.discount,
+          deliveryFee: delivery,
         });
         createdSessionId = session.id;
         const updated = await prisma.order.update({ where: { id: order.id }, data: { checkoutSessionId: session.id }, include: { items: true } });

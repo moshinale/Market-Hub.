@@ -1351,7 +1351,7 @@ li button:last-of-type {
 .adminBackLink { color: #52616c; font-size: 13px; font-weight: 700; text-decoration: none; }
 .adminBackLink:hover { color: #c45c25; }
 .adminRoleBadge { padding: 7px 11px; border: 1px solid #e6d6ca; border-radius: 999px; background: #fff8f2; color: #a54b1c; font-size: 11px; font-weight: 800; }
-.adminProductsContainer { display: grid; width: min(100%, 1240px); gap: 22px; margin: 0 auto; }
+.adminProductsContainer { display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 1240px); gap: 22px; margin: 0 auto; }
 .adminProductsIntro { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding: 8px 2px 4px; }
 .adminProductsEyebrow { margin: 0 0 7px; color: #b45b2c; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
 .adminProductsIntro h1 { margin: 0; color: #202d36; font-size: clamp(28px, 4vw, 38px); letter-spacing: -.04em; }
@@ -1446,7 +1446,7 @@ li button:last-of-type {
 .sampleImportCard p:not(.adminProductsEyebrow) { max-width: 690px; margin: 7px 0 0; color: #6c7780; font-size: 13px; line-height: 1.55; }
 .adminProductSearch { display: grid; min-width: min(280px, 100%); gap: 6px; color: #65717a; font-size: 11px; font-weight: 700; }
 .adminArchivedToggle { display: flex; align-items: center; gap: 7px; margin: -3px 0 14px; color: #64717a; font-size: 12px; }
-.adminProductTableWrap { overflow-x: auto; border: 1px solid #e4e8ea; border-radius: 11px; }
+.adminProductTableWrap { position: relative; overflow-x: auto; border: 1px solid #e4e8ea; border-radius: 11px; }
 .adminProductTable { width: 100%; border-collapse: collapse; text-align: left; }
 .adminProductTable th { padding: 13px 14px; background: #f7f8f8; color: #66747d; font-size: 12px; font-weight: 800; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
 .adminProductTable td { padding: 14px; border-top: 1px solid #edf0f1; color: #394650; font-size: 14px; vertical-align: middle; white-space: nowrap; }
@@ -1797,3 +1797,72 @@ li button:last-of-type {
 
 @media (max-width: 1120px) { .analyticsPanels { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .revenueChartBand small { font-size: 11px; } }
+
+/* Public storefront: search, category links, wishlist, reviews, and coupons. */
+.marketSearch button { display: grid; width: 48px; flex: 0 0 48px; padding: 0; place-items: center; border-radius: 0; background: #ff9a43; color: #182331; font-size: 25px; }
+.marketSearch button:hover { background: #ffb06a; }
+.marketAccountLinks { display: flex; gap: 14px; font-size: 13px; }
+a.marketTextButton { font-size: 13px; text-decoration: none; }
+.marketTextButton { font-size: 13px; }
+.marketLayoutPreview { grid-template-columns: minmax(0, 1fr); }
+.categoryChips a { padding: 8px 13px; flex: 0 0 auto; border: 1px solid #e3e6e9; border-radius: 999px; background: white; color: #58616c; font-size: 12px; text-decoration: none; text-transform: capitalize; }
+.categoryChips a:hover, .categoryChips a.selected { border-color: #e66b22; background: #fff1e7; color: #b8480d; }
+.catalogQuickFilters a, .emptyCatalog a { color: #ad4f23; font-size: 12px; font-weight: 800; }
+.marketProductGrid[aria-busy="true"] { opacity: .55; }
+:root[data-theme="dark"] .marketProductTitle { color: var(--theme-text); }
+:root[data-theme="dark"] .marketProductTitle:hover { color: #efa26d; }
+.marketProductMedia { position: relative; }
+.wishlistButton { position: absolute; z-index: 2; top: 9px; right: 9px; display: grid; width: 36px; height: 36px; padding: 0; place-items: center; border: 1px solid #e3e6e9; border-radius: 50%; background: #fff; color: #596570; font-size: 19px; line-height: 1; text-decoration: none; }
+.wishlistButton:hover { border-color: #d9601a; background: #fff6f0; color: #c2410c; }
+.wishlistButton.saved { border-color: #f0c2a6; color: #c2410c; }
+.productMainImage { position: relative; }
+.wishlistContainer { min-height: 60vh; }
+.wishlistHeading { margin-bottom: 20px; }
+.wishlistHeading h1 { margin: 5px 0 0; color: #192230; }
+.cartStockWarning { display: block; margin-top: 6px; color: #a93b31; font-size: 12px; }
+.checkoutSignIn { display: block; padding: 11px 14px; border-radius: 8px; color: white; text-align: center; text-decoration: none; }
+.couponRow { display: flex; gap: 8px; }
+.couponRow input { flex: 1; text-transform: uppercase; }
+.couponRow input::placeholder { text-transform: none; }
+.couponRow button, .couponApplied button { background: #273741; color: #fff; font-size: 13px; font-weight: 700; }
+.couponRow button:disabled { cursor: not-allowed; }
+.couponApplied { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 12px; border: 1px solid #b9dfc4; border-radius: 8px; background: #effaf2; color: #22623a; font-size: 13px; font-weight: 700; }
+.checkoutBreakdown { display: grid; gap: 6px; margin-top: 6px; }
+.checkoutBreakdown p { display: flex; justify-content: space-between; margin: 0; color: #5b6771; font-size: 13px; }
+.checkoutBreakdown b { color: #303d47; }
+.reviewForm { display: grid; gap: 12px; margin: 16px 0 20px; padding: 18px; border: 1px solid #e7e9eb; border-radius: 10px; background: #fbfbfc; }
+.reviewForm h3 { margin: 0; color: #202b37; font-size: 16px; }
+.ratingChoice { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; }
+.ratingChoice legend { padding: 0 0 6px; color: #43515a; font-size: 13px; font-weight: 700; }
+.ratingChoice label { position: relative; color: #c3cad0; font-size: 30px; line-height: 1; cursor: pointer; }
+.ratingChoice label.filled { color: #d98a14; }
+.ratingChoice input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ratingChoice label:has(input:focus-visible) { outline: 3px solid #ee894f; border-radius: 6px; }
+.reviewComment { display: grid; gap: 6px; color: #43515a; font-size: 13px; font-weight: 700; }
+.reviewComment textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #172033; font: inherit; font-weight: 400; resize: vertical; }
+.reviewFormActions { display: flex; flex-wrap: wrap; gap: 10px; }
+.reviewFormActions button { background: #e66b22; font-size: 13px; font-weight: 700; }
+.reviewFormActions button:hover { background: #ca5818; }
+.reviewFormActions .reviewDelete, .reviewCard .reviewDelete { border: 1px solid #ebd5d2; background: #fff; color: #a34c44; font-size: 12px; font-weight: 700; }
+.reviewFormActions .reviewDelete:hover, .reviewCard .reviewDelete:hover { background: #fff5f4; }
+.reviewCard .reviewDelete { display: block; margin-top: 10px; padding: 7px 10px; }
+.reviewCard p { overflow-wrap: anywhere; }
+.verifiedBuyer { color: #2b7749; }
+
+:root[data-theme="dark"] :is(.categoryChips a, .wishlistButton) { border-color: var(--theme-border); background: var(--theme-raised); color: var(--theme-muted); }
+:root[data-theme="dark"] :is(.categoryChips a:hover, .categoryChips a.selected) { border-color: #d67537; background: #3b2b22; color: #ffc18f; }
+:root[data-theme="dark"] :is(.wishlistButton:hover, .wishlistButton.saved) { border-color: #d67537; color: #ff9d63; }
+:root[data-theme="dark"] :is(.catalogQuickFilters a, .emptyCatalog a) { color: #efa26d; }
+:root[data-theme="dark"] :is(.wishlistHeading h1, .reviewForm h3, .checkoutBreakdown b) { color: var(--theme-text); }
+:root[data-theme="dark"] .marketplace .cartStockWarning { color: #ffaaa3; }
+:root[data-theme="dark"] .couponApplied { border-color: #2d6340; background: #192f23; }
+:root[data-theme="dark"] .marketplace .couponApplied span { color: #a4e2b3; }
+:root[data-theme="dark"] .reviewForm { border-color: var(--theme-border); background: var(--theme-soft); }
+:root[data-theme="dark"] .productPage .ratingChoice label span[aria-hidden] { color: #55636e; }
+:root[data-theme="dark"] .productPage .ratingChoice label.filled span[aria-hidden] { color: #f4b54e; }
+:root[data-theme="dark"] .reviewComment textarea { border-color: var(--theme-border); background: var(--theme-raised); color: var(--theme-text); }
+:root[data-theme="dark"] .productPage .verifiedBuyer { color: #9be2ad; }
+:root[data-theme="dark"] :is(.reviewFormActions .reviewDelete, .reviewCard .reviewDelete) { border-color: #70403c; background: #2b211f; color: #ff9c91; }
+:root[data-theme="dark"] .addCartButton { background: #3a2a20; color: #ffb27a; }
+:root[data-theme="dark"] .addCartButton span { color: inherit; }
+:root[data-theme="dark"] .addCartButton:enabled:hover { background: #ff9a43; color: #1b242b; }

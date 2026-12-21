@@ -6,11 +6,12 @@ import { isTeamRole } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
+  const { id: idText } = await params;
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  // Order emails link here, so come back to this order after signing in.
+  if (!user) redirect(`/login?next=/orders/${encodeURIComponent(idText)}`);
   // Staff open orders from their queue in a read-only view; customers only see their own.
   const isTeamMember = isTeamRole(user.role);
-  const { id: idText } = await params;
   const id = Number(idText);
   if (!/^\d+$/.test(idText) || !Number.isSafeInteger(id) || id < 1) notFound();
 
@@ -34,7 +35,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
     }
   }));
 
-  return <OrderTracking userId={user.id} staffHomeHref={isTeamMember ? `/dashboard/${user.role}/orders` : undefined} order={{
+  return <OrderTracking staffHomeHref={isTeamMember ? `/dashboard/${user.role}/orders` : undefined} order={{
     ...order,
     createdAt: order.createdAt.toISOString(),
     statusEvents: order.statusEvents.map((event) => ({ ...event, createdAt: event.createdAt.toISOString() })),
