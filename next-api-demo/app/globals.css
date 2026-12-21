@@ -1560,8 +1560,8 @@ li button:last-of-type {
 .adminHomeBrand { display: flex; align-items: center; gap: 11px; padding: 2px 9px 30px; color: #fff; font-size: 19px; font-weight: 800; letter-spacing: -.04em; text-decoration: none; }
 .adminHomeBrand > span:last-child > span { color: #f39a61; }
 .adminHomeBrandMark { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 11px; background: #e87838; color: white; font-size: 17px; box-shadow: 0 7px 16px #e8783838; }
-/* On short screens the links scroll, so the profile below them is never pushed off the screen. */
-.adminHomeNavGroup { display: grid; min-height: 0; align-content: start; gap: 9px; overflow-y: auto; }
+/* The links can still scroll on a very small window, without a scrollbar drawn over the menu. */
+.adminHomeNavGroup { display: grid; min-height: 0; align-content: start; gap: 9px; overflow-y: auto; scrollbar-width: none; }
 .adminHomeNavLabel { margin: 0; padding: 0 10px 4px; color: #82949e; font-size: 9px; font-weight: 800; letter-spacing: .15em; }
 .adminHomeNav { display: grid; gap: 5px; }
 .adminHomeNav a { display: flex; min-height: 43px; align-items: center; gap: 12px; padding: 0 11px; border: 1px solid transparent; border-radius: 9px; color: #b8c6cc; font-size: 12px; font-weight: 600; text-decoration: none; transition: background .15s ease, color .15s ease; }
@@ -1696,6 +1696,21 @@ li button:last-of-type {
 :root[data-theme="dark"] .adminStockFooterLink { border-color: var(--theme-border); }
 :root[data-theme="dark"] .adminEmptyMark { background: var(--theme-soft); color: var(--theme-muted); }
 
+/* Tighter spacing on short laptop screens, so the whole menu fits without scrolling. */
+@media (min-width: 821px) and (max-height: 740px) {
+  .adminHomeSidebar { padding: 18px 18px 14px; }
+  .adminHomeBrand { padding-bottom: 16px; }
+  .adminHomeNav { gap: 3px; }
+  .adminHomeNav a { min-height: 36px; }
+}
+@media (min-width: 821px) and (max-height: 540px) {
+  .adminHomeSidebar { padding: 12px 18px 10px; }
+  .adminHomeBrand { padding-bottom: 8px; }
+  .adminHomeNavLabel { display: none; }
+  .adminHomeNav { gap: 1px; }
+  .adminHomeNav a { min-height: 32px; }
+}
+
 @media (max-width: 1120px) {
   .adminHomeContent { padding-right: 24px; padding-left: 24px; }
   .adminHomeTopbar { padding-right: 24px; padding-left: 24px; }
@@ -1709,7 +1724,7 @@ li button:last-of-type {
   .adminHomeBrand { padding: 0 5px 10px; }
   .adminHomeNavGroup { gap: 5px; }
   .adminHomeNavLabel { display: none; }
-  .adminHomeNav { display: flex; overflow-x: auto; padding-bottom: 3px; }
+  .adminHomeNav { display: flex; overflow-x: auto; padding-bottom: 3px; scrollbar-width: none; }
   .adminHomeNav a { flex: 0 0 auto; }
   .adminHomeSidebarBottom { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; padding: 10px 5px 0; }
   .adminHomeTopbar { min-height: 55px; }
