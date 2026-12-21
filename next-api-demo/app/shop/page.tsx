@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Storefront from "@/app/components/Storefront";
-import { getCategories, parseCatalogFilters, searchCatalog, seedDemoCatalog } from "@/lib/catalog";
+import { getBiggestDiscount, getCategories, parseCatalogFilters, searchCatalog, seedDemoCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { wishlistQuery } from "@/lib/queries";
@@ -20,10 +20,11 @@ async function loadCatalog(filters: ReturnType<typeof parseCatalogFilters>) {
       await seedDemoCatalog();
       categories = await getCategories();
     }
-    return { catalog: await searchCatalog(filters), categories, error: "" };
+    const [catalog, biggestDiscount] = await Promise.all([searchCatalog(filters), getBiggestDiscount()]);
+    return { catalog, categories, biggestDiscount, error: "" };
   } catch (error) {
     console.error("[/shop] Could not load the catalog:", error);
-    return { catalog: { products: [], total: 0, page: 1, pageCount: 1 }, categories: [], error: "Products could not be loaded from the shop database." };
+    return { catalog: { products: [], total: 0, page: 1, pageCount: 1 }, categories: [], biggestDiscount: 0, error: "Products could not be loaded from the shop database." };
   }
 }
 
@@ -33,7 +34,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const user = await getCurrentUser();
   const customerId = user?.role === "customer" ? user.id : null;
 
-  const [{ catalog, categories, error }, wishlistIds, recentOrders, addresses] = await Promise.all([
+  const [{ catalog, categories, biggestDiscount, error }, wishlistIds, recentOrders, addresses] = await Promise.all([
     loadCatalog(filters),
     customerId ? getWishlistIds(customerId) : [],
     customerId ? prisma.order.findMany({
@@ -58,6 +59,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
         filters={filters}
         catalog={catalog}
         categories={categories}
+        biggestDiscount={biggestDiscount}
         error={error}
         recentOrders={recentOrders}
         addresses={addresses}

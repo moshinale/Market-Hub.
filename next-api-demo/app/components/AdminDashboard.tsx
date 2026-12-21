@@ -108,7 +108,7 @@ export default function AdminDashboard({
                     <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Date</th><th>Total</th></tr></thead>
                     <tbody>{recentOrders.map((order) => (
                       <tr key={order.id}>
-                        <td><strong>#{order.id}</strong><small>{order.trackingCode || "No tracking code"}</small></td>
+                        <td><Link className="adminTableLink" href={`/orders/${order.id}`}>#{order.id}</Link><small>{order.trackingCode || "No tracking code"}</small></td>
                         <td><strong>{order.customerName}</strong><small>{order.customerEmail}</small></td>
                         <td><span className={`adminOrderStatus status-${order.status.toLowerCase().replace(/[^a-z0-9-]/g, "")}`}>{readableStatus(order.status)}</span></td>
                         <td>{order.createdAt}</td>

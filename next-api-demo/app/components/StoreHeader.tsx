@@ -65,7 +65,10 @@ export default function StoreHeader({ user, cartCount, initialSearch = "" }: Sto
             <Link className="marketTextButton" href="/account">My account</Link>
             <Link className="marketTextButton" href="/wishlist">Wishlist</Link>
             <button className="marketTextButton" type="button" onClick={() => void logout("/shop")}>Sign out</button>
-          </> : user ? <Link className="marketTextButton" href={`/dashboard/${user.role}`}>Back to dashboard</Link> : <>
+          </> : user ? <>
+            <Link className="marketTextButton" href={`/dashboard/${user.role}`}>Back to dashboard</Link>
+            <button className="marketTextButton" type="button" onClick={() => void logout()}>Sign out</button>
+          </> : <>
             <Link className="marketTextButton" href="/login">Sign in</Link>
             <Link className="marketTextButton" href="/signup">Create account</Link>
           </>}

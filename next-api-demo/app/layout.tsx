@@ -1,3 +1,4 @@
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { Metadata } from "next";
 import { AuthProvider } from "@/app/components/AuthContext";
 import QueryProvider from "@/app/components/QueryProvider";
@@ -17,8 +18,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* One root provider makes session/auth functions available throughout the client app. */}
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
+          {/* One fixed corner for both, placed by globals.css so it never covers the cart or the admin menu. */}
+          <div className="cornerTools">
+            <ThemeSwitcher />
+            {/* Shows the cached data while developing. Production builds leave it out. */}
+            <ReactQueryDevtools buttonPosition="relative" />
+          </div>
         </QueryProvider>
-        <ThemeSwitcher />
       </body>
     </html>
   );

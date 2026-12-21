@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The development badge sat on top of the admin menu. Errors still show on screen without it.
+  devIndicators: false,
   // This app has a separate lockfile under the internship workspace; keep tracing scoped here.
   outputFileTracingRoot: process.cwd(),
   images: {

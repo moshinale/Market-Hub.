@@ -78,6 +78,12 @@ export async function getCategories() {
   return rows.map((row) => row.category);
 }
 
+// The "up to" offer on the shop page, rounded the same way as the badge on each product.
+export async function getBiggestDiscount() {
+  const { _max } = await prisma.product.aggregate({ where: { isActive: true }, _max: { discountPercentage: true } });
+  return Math.round(_max.discountPercentage ?? 0);
+}
+
 // Keep local demo installs ready to browse. Production catalogs are managed by administrators.
 export async function seedDemoCatalog() {
   if (process.env.NODE_ENV !== "development") return;

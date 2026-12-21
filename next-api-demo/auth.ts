@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -10,6 +10,10 @@ const credentialsSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(72),
 });
+
+// The sign-in page turns these codes into a helpful message.
+class BlockedLogin extends CredentialsSignin { code = "blocked"; }
+class UnverifiedLogin extends CredentialsSignin { code = "unverified"; }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // AUTH_SECRET protects the session token; production JWT sessions last seven days.
@@ -33,14 +37,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Normalize email so capitalization does not create separate login identities.
         const email = result.data.email.toLowerCase();
         const identifiers = getLoginIdentifiers(email, request);
-        if (await isLoginBlocked(identifiers)) return null;
+        if (await isLoginBlocked(identifiers)) throw new BlockedLogin();
         const user = await prisma.user.findUnique({ where: { email } });
         // Compare the entered password to its bcrypt hash; never compare/store plain passwords.
         if (!user || !(await bcrypt.compare(result.data.password, user.passwordHash))) {
           await recordFailedLogin(identifiers);
           return null;
         }
-        if (!user.emailVerifiedAt) return null;
+        // Only someone with the right password gets this far, so this does not reveal who has an account.
+        if (!user.emailVerifiedAt) throw new UnverifiedLogin();
         await clearLoginFailures(identifiers.slice(0, 1));
 
         // This safe profile is used by NextAuth; the password hash is never returned.

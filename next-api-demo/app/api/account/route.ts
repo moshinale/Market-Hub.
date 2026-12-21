@@ -28,7 +28,7 @@ export async function PATCH(request: Request) {
 
   const password = passwordSchema.safeParse(body);
   if (!password.success) {
-    return Response.json({ error: "Enter a valid name or both password fields." }, { status: 400 });
+    return Response.json({ error: "Enter a name with 2 to 80 characters, or a new password with 8 to 72 characters." }, { status: 400 });
   }
 
   const account = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
@@ -39,5 +39,5 @@ export async function PATCH(request: Request) {
   const passwordHash = await bcrypt.hash(password.data.newPassword, 12);
   // Incrementing this version makes every older JWT fail the server session check.
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash, sessionVersion: { increment: 1 } } });
-  return Response.json({ message: "Password updated. Sign in again on your other devices." });
+  return Response.json({ message: "Password updated. Sign in again with your new password." });
 }

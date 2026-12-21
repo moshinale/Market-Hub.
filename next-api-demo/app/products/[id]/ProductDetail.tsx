@@ -79,7 +79,7 @@ export default function ProductDetail({ product, user, reviews, canReview, ownRe
           <section className="productPurchase">
             <p className="marketEyebrow">{product.brand || product.category.replaceAll("-", " ")}</p>
             <h1>{product.title}</h1>
-            <p className="detailRating"><span>★ {product.rating.toFixed(1)}</span> <a href="#product-reviews">See customer reviews</a> <span className="ratingDivider">·</span> Item #{product.id}</p>
+            <p className="detailRating">{product.rating > 0 && <span>★ {product.rating.toFixed(1)}</span>} <a href="#product-reviews">{product.rating > 0 ? "See customer reviews" : "No reviews yet"}</a> <span className="ratingDivider">·</span> Item #{product.id}</p>
             <p className="productLongDescription">{product.description}</p>
 
             <div className="detailPriceBlock">
@@ -89,7 +89,7 @@ export default function ProductDetail({ product, user, reviews, canReview, ownRe
             </div>
 
             <div className={`stockStatus ${available ? "inStock" : "outOfStock"}`}>
-              <span aria-hidden="true">●</span> {available ? `${product.availabilityStatus || "In stock"} · ${product.stock} available` : "Currently unavailable"}
+              <span aria-hidden="true">●</span> {!available ? "Currently unavailable" : product.stock < 10 ? `Only ${product.stock} left` : `In stock · ${product.stock} available`}
             </div>
 
             {cart.canShop && <form className="detailAddForm" onSubmit={addToCart}>
@@ -112,9 +112,9 @@ export default function ProductDetail({ product, user, reviews, canReview, ownRe
             {cart.error ? <p className="checkoutError" role="alert">{cart.error}</p> : notice && <p className="cartNotice" role="status">{notice} <Link href="/shop#shopping-cart">View cart</Link></p>}
 
             <div className="deliveryDetails">
-              <div><span aria-hidden="true">🚚</span><p><b>Delivery</b><small>{product.shippingInformation || "Delivery details provided at checkout."}</small></p></div>
-              <div><span aria-hidden="true">↩</span><p><b>Returns</b><small>{product.returnPolicy || "See the return policy at checkout."}</small></p></div>
-              <div><span aria-hidden="true">🛡</span><p><b>Warranty</b><small>{product.warrantyInformation || "Warranty information unavailable."}</small></p></div>
+              <div><span aria-hidden="true">🚚</span><p><b>Delivery</b><small>{product.shippingInformation || "Usually 3–5 business days after your order is confirmed."}</small></p></div>
+              <div><span aria-hidden="true">↩</span><p><b>Returns</b><small>{product.returnPolicy || "No return policy listed for this product."}</small></p></div>
+              <div><span aria-hidden="true">🛡</span><p><b>Warranty</b><small>{product.warrantyInformation || "No warranty listed for this product."}</small></p></div>
             </div>
           </section>
         </article>
@@ -127,7 +127,7 @@ export default function ProductDetail({ product, user, reviews, canReview, ownRe
             <div><dt>Category</dt><dd>{product.category.replaceAll("-", " ")}</dd></div>
             <div><dt>SKU</dt><dd>{product.sku || `MH-${product.id}`}</dd></div>
             <div><dt>Availability</dt><dd>{product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}</dd></div>
-            <div><dt>Minimum order</dt><dd>{product.minimumOrderQuantity || 1} item(s)</dd></div>
+            {minQuantity > 1 && <div><dt>Minimum order</dt><dd>{minQuantity} items</dd></div>}
             <div><dt>Weight</dt><dd>{product.weight ? `${product.weight} g` : "Not specified"}</dd></div>
             <div><dt>Dimensions</dt><dd>{product.dimensions ? `${product.dimensions.width} × ${product.dimensions.height} × ${product.dimensions.depth} cm` : "Not specified"}</dd></div>
             <div><dt>Item number</dt><dd>{product.id}</dd></div>

@@ -1,13 +1,12 @@
 import { z } from "zod";
+import { addressFields } from "@/lib/address-input";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
 const addressSchema = z.object({
-  label: z.string().trim().min(1).max(40).default("Home"),
-  recipientName: z.string().trim().min(2).max(100),
-  streetAddress: z.string().trim().min(5).max(240),
-  city: z.string().trim().min(2).max(100),
-  phone: z.string().trim().max(40).optional().default(""),
+  ...addressFields,
+  label: addressFields.label.default("Home"),
+  phone: addressFields.phone.optional().default(""),
   isDefault: z.boolean().optional().default(false),
 });
 

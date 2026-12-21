@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import CouponBox from "@/app/components/CouponBox";
+import type { CartCoupon } from "@/app/components/useCoupon";
 import { shouldOptimizeProductImage } from "@/lib/image-optimization";
 import { formatPrice } from "@/lib/money";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
@@ -13,13 +15,14 @@ type CartPanelProps = {
   lines: CartLine[];
   count: number;
   error: string;
+  coupon: CartCoupon;
   signedIn: boolean;
   onQuantityChange: (product: Product, quantity: number) => void;
   onCheckout: () => void;
 };
 
-export default function CartPanel({ lines, count, error, signedIn, onQuantityChange, onCheckout }: CartPanelProps) {
-  const { subtotal, delivery, total } = getOrderTotals(lines.map((line) => ({ unitPrice: getSalePrice(line), quantity: line.quantity })));
+export default function CartPanel({ lines, count, error, coupon, signedIn, onQuantityChange, onCheckout }: CartPanelProps) {
+  const { subtotal, discount, delivery, total } = getOrderTotals(lines.map((line) => ({ unitPrice: getSalePrice(line), quantity: line.quantity })), coupon.discount);
 
   return (
     <aside className="cartPanel" id="shopping-cart" aria-label="Shopping cart">
@@ -50,15 +53,17 @@ export default function CartPanel({ lines, count, error, signedIn, onQuantityCha
               );
             })}
           </ul>
+          <CouponBox coupon={coupon} />
           <div className="cartTotals">
             <p><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></p>
+            {discount > 0 && <p className="cartDiscount"><span>Discount</span><strong>−{formatPrice(discount)}</strong></p>}
             <p><span>Delivery</span><strong>{delivery === 0 ? "Free" : formatPrice(delivery)}</strong></p>
             {delivery > 0 && <small>Free delivery on orders over $50.</small>}
             <p className="cartGrandTotal"><span>Total</span><strong>{formatPrice(total)}</strong></p>
           </div>
           {signedIn
             ? <button className="checkoutButton" type="button" onClick={onCheckout}>Continue to checkout <span aria-hidden="true">→</span></button>
-            : <><Link className="checkoutButton checkoutSignIn" href="/login">Sign in to check out <span aria-hidden="true">→</span></Link><p className="secureCheckout">Your cart comes with you when you sign in.</p></>}
+            : <><Link className="checkoutButton checkoutSignIn" href="/login?next=/shop%23shopping-cart">Sign in to check out <span aria-hidden="true">→</span></Link><p className="secureCheckout">Your cart comes with you when you sign in.</p></>}
         </>
       )}
     </aside>

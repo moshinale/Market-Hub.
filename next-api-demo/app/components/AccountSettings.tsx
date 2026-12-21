@@ -23,6 +23,14 @@ type Address = {
 type AddressDraft = Omit<Address, "id" | "createdAt" | "isDefault"> & { id?: number };
 type OrderSummary = { id: number; status: string; total: number; createdAt: string; trackingCode: string | null };
 
+type Message = { text: string; isError: boolean } | null;
+
+function FormMessage({ message }: { message: Message }) {
+  return message && <p className={`accountMessage${message.isError ? " error" : ""}`} role={message.isError ? "alert" : "status"}>{message.text}</p>;
+}
+const success = (text: string): Message => ({ text, isError: false });
+const failure = (text: string): Message => ({ text, isError: true });
+
 const emptyAddress: AddressDraft = { label: "Home", recipientName: "", streetAddress: "", city: "", phone: "" };
 
 export default function AccountSettings({
@@ -40,9 +48,9 @@ export default function AccountSettings({
   const [user, setUser] = useState(initialUser);
   const [addresses, setAddresses] = useState(initialAddresses);
   const [orders] = useState(initialOrders);
-  const [profileMessage, setProfileMessage] = useState("");
-  const [passwordMessage, setPasswordMessage] = useState("");
-  const [addressMessage, setAddressMessage] = useState("");
+  const [profileMessage, setProfileMessage] = useState<Message>(null);
+  const [passwordMessage, setPasswordMessage] = useState<Message>(null);
+  const [addressMessage, setAddressMessage] = useState<Message>(null);
   const [addressDraft, setAddressDraft] = useState<AddressDraft>(emptyAddress);
   const [deleteAddressId, setDeleteAddressId] = useState<number | null>(null);
   const dashboardHref = user.role === "admin" ? "/dashboard/admin" : user.role === "staff" ? "/dashboard/staff" : "/shop";
@@ -50,46 +58,46 @@ export default function AccountSettings({
 
   const profile = useMutation({
     mutationFn: () => apiRequest<{ user: Pick<AccountUser, "id" | "name" | "email" | "role"> }>("/api/account", { method: "PATCH", body: { name: user.name } }),
-    onMutate: () => setProfileMessage(""),
-    onError: (error) => setProfileMessage(error.message),
+    onMutate: () => setProfileMessage(null),
+    onError: (error) => setProfileMessage(failure(error.message)),
     onSuccess: ({ user: saved }) => {
       setUser((current) => ({ ...current, ...saved }));
-      setProfileMessage("Your name has been updated.");
+      setProfileMessage(success("Your name has been updated."));
     },
   });
   const password = useMutation({
     mutationFn: (body: { currentPassword: string; newPassword: string }) => apiRequest<{ message?: string }>("/api/account", { method: "PATCH", body }),
-    onMutate: () => setPasswordMessage(""),
-    onError: (error) => setPasswordMessage(error.message),
-    onSuccess: ({ message }) => setPasswordMessage(message || "Password updated. Sign in again."),
+    onMutate: () => setPasswordMessage(null),
+    onError: (error) => setPasswordMessage(failure(error.message)),
+    onSuccess: ({ message }) => setPasswordMessage(success(message || "Password updated. Sign in again.")),
   });
 
   const saveAddress = useMutation({
     mutationFn: ({ id, ...body }: AddressDraft) => apiRequest<{ address: Address }>(id ? `/api/account/addresses/${id}` : "/api/account/addresses", { method: id ? "PATCH" : "POST", body }),
-    onMutate: () => setAddressMessage(""),
-    onError: (error) => setAddressMessage(error.message),
+    onMutate: () => setAddressMessage(null),
+    onError: (error) => setAddressMessage(failure(error.message)),
     onSuccess: ({ address: saved }, { id }) => {
       setAddresses((current) => {
         const next = id ? current.map((address) => address.id === id ? saved : address) : [...current, saved];
         return next.map((address) => address.id !== saved.id && saved.isDefault ? { ...address, isDefault: false } : address);
       });
       setAddressDraft(emptyAddress);
-      setAddressMessage(id ? "Address updated." : "Address saved.");
+      setAddressMessage(success(id ? "Address updated." : "Address saved."));
     },
   });
   const makeDefault = useMutation({
     mutationFn: (id: number) => apiRequest(`/api/account/addresses/${id}`, { method: "PATCH", body: { isDefault: true } }),
-    onMutate: () => setAddressMessage(""),
-    onError: (error) => setAddressMessage(error.message),
+    onMutate: () => setAddressMessage(null),
+    onError: (error) => setAddressMessage(failure(error.message)),
     onSuccess: (_result, id) => {
       setAddresses((current) => current.map((address) => ({ ...address, isDefault: address.id === id })));
-      setAddressMessage("Default delivery address updated.");
+      setAddressMessage(success("Default delivery address updated."));
     },
   });
   const removeAddress = useMutation({
     mutationFn: (id: number) => apiRequest(`/api/account/addresses/${id}`, { method: "DELETE" }),
-    onMutate: () => setAddressMessage(""),
-    onError: (error) => setAddressMessage(error.message),
+    onMutate: () => setAddressMessage(null),
+    onError: (error) => setAddressMessage(failure(error.message)),
     onSuccess: (_result, id) => {
       setAddresses((current) => {
         const next = current.filter((address) => address.id !== id);
@@ -98,7 +106,7 @@ export default function AccountSettings({
       });
       if (addressDraft.id === id) setAddressDraft(emptyAddress);
       setDeleteAddressId(null);
-      setAddressMessage("Saved address removed.");
+      setAddressMessage(success("Saved address removed."));
     },
   });
 
@@ -108,9 +116,9 @@ export default function AccountSettings({
     const data = new FormData(form);
     const newPassword = String(data.get("newPassword") ?? "");
     const confirmPassword = String(data.get("confirmPassword") ?? "");
-    setPasswordMessage("");
+    setPasswordMessage(null);
     if (newPassword !== confirmPassword) {
-      setPasswordMessage("The new passwords do not match.");
+      setPasswordMessage(failure("The new passwords do not match."));
       return;
     }
 
@@ -130,6 +138,7 @@ export default function AccountSettings({
           <Link href={dashboardHref}>{dashboardLabel}</Link>
           {user.role === "customer" && <Link href="/wishlist">Wishlist</Link>}
           <a href="#account-orders">Order history</a>
+          <button type="button" onClick={() => void logout(user.role === "customer" ? "/shop" : "/login")}>Sign out</button>
         </nav>
       </header>}
 
@@ -153,7 +162,7 @@ export default function AccountSettings({
               <label htmlFor="account-email">Email address</label>
               <input id="account-email" type="email" value={user.email} readOnly aria-describedby="account-email-hint" />
               <small id="account-email-hint">This email address is used to sign in.</small>
-              {profileMessage && <p className="accountMessage" role="status">{profileMessage}</p>}
+              <FormMessage message={profileMessage} />
               <button className="accountPrimaryButton" type="submit" disabled={profile.isPending}>{profile.isPending ? "Saving…" : "Save name"}</button>
             </form>
           </section>
@@ -164,7 +173,7 @@ export default function AccountSettings({
               <label htmlFor="current-password">Current password</label><input id="current-password" name="currentPassword" type="password" autoComplete="current-password" maxLength={72} required />
               <label htmlFor="new-password">New password</label><input id="new-password" name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
               <label htmlFor="confirm-new-password">Confirm new password</label><input id="confirm-new-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
-              {passwordMessage && <p className="accountMessage" role="status">{passwordMessage}</p>}
+              <FormMessage message={passwordMessage} />
               <button className="accountSecondaryButton" type="submit" disabled={password.isPending}>{password.isPending ? "Updating…" : "Update password"}</button>
             </form>
           </section>
@@ -200,7 +209,7 @@ export default function AccountSettings({
                 <label>City<input required minLength={2} maxLength={100} autoComplete="address-level2" value={addressDraft.city} onChange={(event) => setAddressDraft((current) => ({ ...current, city: event.target.value }))} /></label>
                 <label>Phone (optional)<input type="tel" maxLength={40} autoComplete="tel" value={addressDraft.phone ?? ""} onChange={(event) => setAddressDraft((current) => ({ ...current, phone: event.target.value }))} /></label>
               </div>
-              {addressMessage && <p className="accountMessage" role="status">{addressMessage}</p>}
+              <FormMessage message={addressMessage} />
               <div className="accountAddressFormActions"><button className="accountPrimaryButton" type="submit" disabled={saveAddress.isPending}>{saveAddress.isPending ? "Saving…" : addressDraft.id ? "Save address" : "Add address"}</button>{addressDraft.id && <button className="accountCancelButton" type="button" onClick={() => setAddressDraft(emptyAddress)}>Cancel edit</button>}</div>
             </form>
           </section>

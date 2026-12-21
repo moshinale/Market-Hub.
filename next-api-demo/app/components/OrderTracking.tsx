@@ -30,6 +30,13 @@ function paymentNote(order: Order) {
 const stages = ["placed", "confirmed", "processing", "shipped", "delivered"];
 const stageLabels = ["Order placed", "Confirmed", "Preparing", "Shipped", "Delivered"];
 
+function getHeading({ status, paymentMethod }: Order) {
+  if (status === "cancelled") return { eyebrow: "ORDER CANCELLED", title: "This order was cancelled.", text: "Nothing more will be delivered. You can order again from the shop at any time." };
+  if (status === "delivered") return { eyebrow: "ORDER DELIVERED", title: "Your order has arrived.", text: "Thank you for shopping with us. You can now review what you bought on its product page." };
+  if (status === "placed" && paymentMethod !== "card") return { eyebrow: "THANK YOU FOR YOUR ORDER", title: "We’ve got it from here.", text: "Your order is saved. You can follow its progress here and change it until we confirm it." };
+  return { eyebrow: "THANK YOU FOR YOUR ORDER", title: "We’ve got it from here.", text: "Your order is saved. You can follow its progress here." };
+}
+
 function eventNote(event: StatusEvent) {
   return `${formatDateTime(event.createdAt)}${event.actor ? ` by ${event.actor.name}` : ""}`;
 }
@@ -45,6 +52,7 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
   const { queryKey } = orderQuery(order.id);
   // staffHomeHref is set only for staff and admins, who get a read-only view of the order.
   const isStaffView = Boolean(staffHomeHref);
+  const heading = getHeading(order);
   const homeHref = staffHomeHref ?? "/shop";
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState("");
@@ -192,9 +200,9 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
           <Link href={homeHref}>{isStaffView ? "Customer orders" : "Marketplace"}</Link><span>/</span><span aria-current="page">Order #{order.id}</span>
         </nav>
         <section className="orderThankYou">
-          <div><span className="orderCheck" aria-hidden="true">✓</span><div>{isStaffView
+          <div><span className={`orderCheck${order.status === "cancelled" ? " cancelled" : ""}`} aria-hidden="true">{order.status === "cancelled" ? "×" : "✓"}</span><div>{isStaffView
             ? <><p className="marketEyebrow">STAFF VIEW</p><h1>Order #{order.id}</h1><p>This is the customer’s tracking page. Change the order’s status from the order queue.</p></>
-            : <><p className="marketEyebrow">THANK YOU FOR YOUR ORDER</p><h1>We’ve got it from here.</h1><p>Your order is saved. You can follow its progress and update it while it’s still being prepared.</p></>}</div></div>
+            : <><p className="marketEyebrow">{heading.eyebrow}</p><h1>{heading.title}</h1><p>{heading.text}</p></>}</div></div>
           <div className="orderIdentity"><span>Order number</span><strong>#{order.id}</strong><span>Tracking code</span><strong>{order.trackingCode || `MH-${String(order.id).padStart(6, "0")}`}</strong></div>
         </section>
 

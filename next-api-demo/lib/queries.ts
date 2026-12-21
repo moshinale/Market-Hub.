@@ -6,6 +6,7 @@ import type { CustomerFilters } from "@/lib/customer-filters";
 import type { CustomerPage } from "@/lib/customers";
 import { loadCustomerCart, loadGuestCart } from "@/lib/guest-cart";
 import type { getTrackedOrder } from "@/lib/order-history";
+import { loadSavedCoupon } from "@/lib/saved-coupon";
 import type { StaffOrder } from "@/lib/staff-orders";
 import type { TaskSummary } from "@/lib/tasks";
 import type { TeamMember } from "@/lib/team";
@@ -19,6 +20,17 @@ export type TrackedOrder = NonNullable<Awaited<ReturnType<typeof getTrackedOrder
 export const cartQuery = (customerId: number | null) => queryOptions({
   queryKey: ["cart", customerId ?? "guest"],
   queryFn: () => customerId === null ? loadGuestCart() : loadCustomerCart(customerId),
+});
+
+export const savedCouponQuery = queryOptions({ queryKey: ["saved-coupon"], queryFn: loadSavedCoupon, staleTime: Infinity });
+
+export const couponCheckQuery = (customerId: number | null, code: string, items: Array<{ productId: number; quantity: number }>) => queryOptions({
+  queryKey: ["coupon-check", customerId, code, items],
+  queryFn: ({ signal }) => apiRequest<{ code: string; discount: number }>("/api/coupons/check", { method: "POST", body: { code, items }, signal }),
+  // Keep the last answer for the same code on screen while a changed cart is checked.
+  placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === code ? previous : undefined,
+  // A coupon can expire or be used up at any time, so an old answer is never trusted.
+  staleTime: 0,
 });
 
 export const wishlistQuery = (customerId: number | null) => queryOptions({

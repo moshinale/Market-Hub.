@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { saveCoupon } from "@/lib/saved-coupon";
 
 export type AuthUser = {
   id: string;
@@ -26,6 +27,11 @@ type AuthContextValue = {
   logout: (redirectTo?: string) => Promise<void>;
 };
 
+const loginErrors: Record<string, string> = {
+  blocked: "Too many failed attempts. Wait 15 minutes, then try again.",
+  unverified: "Your email is not verified yet. Open the link we sent you, or use “Resend verification email” below.",
+};
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function AuthContextBridge({ children }: { children: ReactNode }) {
@@ -43,7 +49,7 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
         redirect: false,
       });
       if (!result || result.error) {
-        return { ok: false, error: "Email or password is incorrect." };
+        return { ok: false, error: loginErrors[result?.code ?? ""] ?? "Email or password is incorrect." };
       }
 
       // Forget what the last person loaded, so accounts never see each other's data.
@@ -90,6 +96,7 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
   const logout = useCallback(async (redirectTo = "/login") => {
     // NextAuth clears its session cookie; then refresh server-rendered pages at the new route.
     await signOut({ redirect: false });
+    saveCoupon("");
     queryClient.clear();
     router.replace(redirectTo);
     router.refresh();

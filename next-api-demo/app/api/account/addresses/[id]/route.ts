@@ -1,20 +1,10 @@
 import { z } from "zod";
+import { addressFields } from "@/lib/address-input";
+import { parseId } from "@/lib/customer-api";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
-const updateAddressSchema = z.object({
-  label: z.string().trim().min(1).max(40).optional(),
-  recipientName: z.string().trim().min(2).max(100).optional(),
-  streetAddress: z.string().trim().min(5).max(240).optional(),
-  city: z.string().trim().min(2).max(100).optional(),
-  phone: z.string().trim().max(40).optional(),
-  isDefault: z.literal(true).optional(),
-}).strict().refine((value) => Object.keys(value).length > 0, "Choose an address change.");
-
-function parseId(value: string) {
-  const id = Number(value);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
+const updateAddressSchema = z.object({ ...addressFields, isDefault: z.literal(true) }).partial().strict().refine((value) => Object.keys(value).length > 0, "Choose an address change.");
 
 type AddressRouteContext = { params: Promise<{ id: string }> };
 

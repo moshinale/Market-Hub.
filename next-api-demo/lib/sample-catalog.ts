@@ -1,7 +1,6 @@
 import "server-only";
 
 import { z } from "zod";
-import { MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import { prisma } from "@/lib/prisma";
 
 const SAMPLE_PRODUCTS_URL = "https://dummyjson.com/products?limit=100";
@@ -23,7 +22,6 @@ const sampleProductSchema = z.object({
   warrantyInformation: z.string().optional(),
   shippingInformation: z.string().optional(),
   returnPolicy: z.string().optional(),
-  minimumOrderQuantity: z.number().int().positive().default(1),
   weight: z.number().optional(),
   dimensions: z.object({ width: z.number(), height: z.number(), depth: z.number() }).optional(),
   reviews: z.array(z.object({
@@ -91,8 +89,8 @@ export async function importSampleCatalogIfEmpty(): Promise<number | null> {
           warrantyInformation: product.warrantyInformation ?? null,
           shippingInformation: product.shippingInformation ?? null,
           returnPolicy: product.returnPolicy ?? null,
-          // Some samples ask for more than they have in stock, which nobody could buy.
-          minimumOrderQuantity: Math.min(product.minimumOrderQuantity, Math.max(1, stock), MAX_ORDER_QUANTITY),
+          // The samples come with wholesale minimums such as 20. This shop sells single items.
+          minimumOrderQuantity: 1,
           weight: product.weight ?? null,
           dimensionsJson: product.dimensions ? JSON.stringify(product.dimensions) : null,
           reviewsJson: JSON.stringify(product.reviews),

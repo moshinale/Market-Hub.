@@ -2,12 +2,12 @@ import "server-only";
 
 import { getCurrentUser } from "@/lib/session";
 
-// Every catalog write and admin catalog read is checked on the server.
+// Every admin API route is checked on the server: products, stock, coupons, customers, and team.
 export async function requireAdminApi() {
   const user = await getCurrentUser();
-  if (!user) return Response.json({ error: "Sign in to manage products." }, { status: 401 });
+  if (!user) return Response.json({ error: "Sign in to manage the store." }, { status: 401 });
   if (user.role !== "admin") {
-    return Response.json({ error: "Only administrators can manage products." }, { status: 403 });
+    return Response.json({ error: "Only administrators can do this." }, { status: 403 });
   }
   return null;
 }

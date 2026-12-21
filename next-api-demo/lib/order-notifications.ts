@@ -30,7 +30,7 @@ export async function sendOrderConfirmation(order: OrderSummary, recipient: Reci
       to: recipient.email,
       subject: `MarketHub order #${order.id} confirmed`,
       text: `Hello ${recipient.name}, your order #${order.id} is confirmed.\n${items}\nTotal: ${amount}\nTrack your order: ${url}`,
-      html: `${emailActionMarkup("Order confirmed", `Hello ${recipient.name}, we have received order #${order.id}. The total is ${amount}.`, "Track order", url, "available in your account")}${orderListHtml(order)}`,
+      html: `${emailActionMarkup("Order confirmed", `Hello ${recipient.name}, we have received order #${order.id}. The total is ${amount}.`, "Track order", url)}${orderListHtml(order)}`,
     });
   } catch (error) {
     console.error("[email] Could not prepare an order confirmation:", error instanceof Error ? error.message : "unknown error");
@@ -47,7 +47,7 @@ export async function sendOrderStatusNotice(order: OrderSummary, recipient: Reci
       to: recipient.email,
       subject: `MarketHub order #${order.id} ${order.status}`,
       text: `Hello ${recipient.name}, ${label.toLowerCase()}. ${detail} Track your order: ${url}`,
-      html: emailActionMarkup(label, `Hello ${recipient.name}, ${detail}`, "View order status", url, "available in your account"),
+      html: emailActionMarkup(label, `Hello ${recipient.name}, ${detail}`, "View order status", url),
     });
   } catch (error) {
     console.error("[email] Could not prepare an order status email:", error instanceof Error ? error.message : "unknown error");

@@ -68,7 +68,7 @@ export default function ReviewSection({ product, user, reviews, canReview, ownRe
   return (
     <section className="productReviews" id="product-reviews" aria-labelledby="reviews-heading" aria-busy={isRefreshing}>
       <div className="detailSectionHeading"><p className="marketEyebrow">SHOPPER VOICES</p><h2 id="reviews-heading">Customer reviews</h2></div>
-      <div className="reviewSummary"><strong>★ {product.rating.toFixed(1)}</strong><span>{verifiedCount > 0 ? `out of 5 from ${verifiedCount} verified ${verifiedCount === 1 ? "buyer" : "buyers"}` : "sample rating. No verified reviews yet."}</span></div>
+      <div className="reviewSummary">{product.rating > 0 && <strong>★ {product.rating.toFixed(1)}</strong>}<span>{product.rating === 0 ? "No reviews yet." : verifiedCount > 0 ? `out of 5 from ${verifiedCount} verified ${verifiedCount === 1 ? "buyer" : "buyers"}` : "sample rating. No verified reviews yet."}</span></div>
       {message && <p className={message.isError ? "checkoutError" : "cartNotice"} role={message.isError ? "alert" : "status"}>{message.text}</p>}
 
       {canReview ? (

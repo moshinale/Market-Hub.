@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { useAuth } from "@/app/components/AuthContext";
 import ResilientProductImage from "@/app/components/ResilientProductImage";
 import { useDebounced } from "@/app/components/useDebounced";
 import { apiRequest } from "@/lib/api-client";
@@ -28,6 +29,7 @@ function paymentLabel(order: StaffOrder) {
 
 export default function StaffOrders({ embedded = false }: { embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
+  const { logout } = useAuth();
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const { data: orders = [], error, isPending, isFetching, isPlaceholderData, refetch } = useQuery(staffOrdersQuery(useDebounced(search.trim(), 220)));
@@ -59,7 +61,7 @@ export default function StaffOrders({ embedded = false }: { embedded?: boolean }
 
   return (
     <main className={`staffOrdersPage${embedded ? " embeddedStaffOrdersPage" : ""}`}>
-      {!embedded && <header className="orderHeader"><Link className="marketBrand" href="/dashboard/staff"><span>Market</span>Hub</Link><Link href="/dashboard/staff">Back to staff dashboard</Link></header>}
+      {!embedded && <header className="orderHeader"><Link className="marketBrand" href="/dashboard/staff"><span>Market</span>Hub</Link><nav aria-label="Staff navigation"><Link href="/dashboard/staff">Back to staff dashboard</Link><button type="button" onClick={() => void logout()}>Sign out</button></nav></header>}
       <div className="staffOrdersContainer">
         <div className="staffOrdersTitle">
           <div><p className="marketEyebrow">FULFILLMENT DESK</p><h1>Customer orders</h1><p>Move each order through its next fulfillment step. Customers can see status updates on their tracking page.</p></div>

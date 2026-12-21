@@ -75,7 +75,7 @@ export default function SignupPage() {
   return (
     <main className="authPage">
       <section className="authPromo signupPromo">
-        <Link className="authBrand" href="/login"><span>Market</span>Hub</Link>
+        <Link className="authBrand" href="/shop"><span>Market</span>Hub</Link>
         <div className="authPromoCopy">
           <p className="authEyebrow">A BETTER WAY TO BROWSE</p>
           <h1>Make room<br />for your next<br />great find.</h1>
@@ -97,7 +97,7 @@ export default function SignupPage() {
             <span className="authStep">01 <i /> CREATE ACCOUNT</span>
             <p className="authEyebrow">JOIN THE MARKETPLACE</p>
             <h2>Create your account</h2>
-            <p>It only takes a moment. Your account starts with a customer dashboard.</p>
+            <p>It only takes a moment. Then you can order, save products and follow your parcels.</p>
           </div>
 
           <form className="authForm" onSubmit={handleSignup} noValidate>

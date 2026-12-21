@@ -53,11 +53,14 @@ export async function sendTransactionalEmail(message: TransactionalEmail) {
   }
 }
 
-export function emailActionMarkup(title: string, message: string, actionLabel: string, url: string, expiry: string) {
+export function emailActionMarkup(title: string, message: string, actionLabel: string, url: string, expiry?: string) {
   const safeTitle = escapeHtml(title);
   const safeMessage = escapeHtml(message);
   const safeLabel = escapeHtml(actionLabel);
   const safeUrl = escapeHtml(url);
-  const safeExpiry = escapeHtml(expiry);
-  return `<div style="font-family:Arial,sans-serif;color:#24323c;line-height:1.6;max-width:560px;margin:32px auto;padding:28px;border:1px solid #e4e8ea;border-radius:16px"><p style="font-weight:800;color:#c45c29">MarketHub</p><h1 style="font-size:24px">${safeTitle}</h1><p>${safeMessage}</p><p><a href="${safeUrl}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#d9682e;color:#fff;text-decoration:none;font-weight:700">${safeLabel}</a></p><p style="font-size:12px;color:#65737d">This link expires ${safeExpiry}. If you did not request this, you can ignore this message.</p></div>`;
+  // Account links run out. Order links do not.
+  const note = expiry
+    ? `This link expires ${escapeHtml(expiry)}. If you did not request this, you can ignore this message.`
+    : "You can also find this order on your account page.";
+  return `<div style="font-family:Arial,sans-serif;color:#24323c;line-height:1.6;max-width:560px;margin:32px auto;padding:28px;border:1px solid #e4e8ea;border-radius:16px"><p style="font-weight:800;color:#c45c29">MarketHub</p><h1 style="font-size:24px">${safeTitle}</h1><p>${safeMessage}</p><p><a href="${safeUrl}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#d9682e;color:#fff;text-decoration:none;font-weight:700">${safeLabel}</a></p><p style="font-size:12px;color:#65737d">${note}</p></div>`;
 }

@@ -47,6 +47,7 @@ Use this as a quick map while opening the code. The comments added to the main h
 
 ## Coupons and reviews
 
+- `app/components/useCoupon.ts` holds the one coupon that the cart and the checkout share, and `CouponBox.tsx` draws it in both places. A guest's code stays in the browser tab, so it is applied after sign-in. The coupon is checked again whenever the cart changes.
 - `lib/coupons.ts` holds the rules: active, not expired, minimum order met, use limit not reached, and once per customer. The checkout page can preview a discount, but `app/api/orders/route.ts` checks the coupon again while it creates the order. Cancelling an order frees its coupon.
 - `lib/order-totals.ts` is shared by the browser and the server, so the displayed total and the charged total use the same calculation.
 - `lib/reviews.ts` accepts a review only from a customer with a delivered order containing that product, one review per customer per product. Ratings on products without real reviews are labelled as samples.

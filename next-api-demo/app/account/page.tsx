@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 
 export default async function AccountPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/account");
 
   const [account, addresses, orders] = await Promise.all([
     prisma.user.findUnique({

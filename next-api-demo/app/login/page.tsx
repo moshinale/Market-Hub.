@@ -5,13 +5,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const verification = Array.isArray(params.verification) ? params.verification[0] : params.verification;
   const password = Array.isArray(params.password) ? params.password[0] : params.password;
-  const verificationNotice = password === "updated"
-    ? "Password updated. Sign in with your new password. Other active sessions have been signed out."
+  const notice = password === "updated"
+    ? { text: "Password updated. Sign in with your new password.", isError: false }
     : verification === "success"
-    ? "Your email is verified. You can sign in now."
-    : verification === "invalid"
-      ? "That verification link is expired or invalid. Request a new one below."
-      : "";
+      ? { text: "Your email is verified. You can sign in now.", isError: false }
+      : verification === "invalid"
+        ? { text: "That verification link is expired or invalid. Request a new one below.", isError: true }
+        : null;
 
-  return <LoginForm verificationNotice={verificationNotice} nextPath={getSafePath(Array.isArray(params.next) ? params.next[0] : params.next)} />;
+  return <LoginForm notice={notice} nextPath={getSafePath(Array.isArray(params.next) ? params.next[0] : params.next)} />;
 }

@@ -47,7 +47,7 @@ export default function ProductCard({ product, user, onAdd, addDisabled = false,
         <span className="marketProductCategory">{product.category.replaceAll("-", " ")}</span>
         <h3><Link className="marketProductTitle" href={`/products/${product.id}`}>{product.title}</Link></h3>
         <p className="marketProductDescription">{product.description}</p>
-        <div className="marketRating"><span>★</span> {product.rating.toFixed(1)} <small>{product.reviewCount ? `${product.reviewCount} verified` : "sample rating"}</small></div>
+        <div className="marketRating">{product.rating > 0 ? <><span>★</span> {product.rating.toFixed(1)} <small>{product.reviewCount ? `${product.reviewCount} verified` : "sample rating"}</small></> : <small>No reviews yet</small>}</div>
         <div className="marketPriceRow">
           <strong>{formatPrice(getSalePrice(product))}</strong>
           {product.discountPercentage > 0 && <del>{formatPrice(product.price)}</del>}

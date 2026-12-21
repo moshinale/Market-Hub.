@@ -13,17 +13,19 @@ function emailError(value: string) {
   return "";
 }
 
-export default function LoginPage({ verificationNotice = "", nextPath = null }: { verificationNotice?: string; nextPath?: string | null }) {
+type Message = { text: string; isError: boolean };
+
+export default function LoginForm({ notice = null, nextPath = null }: { notice?: Message | null; nextPath?: string | null }) {
   const router = useRouter();
   const { login } = useAuth();
-  const [message, setMessage] = useState(verificationNotice);
+  const [message, setMessage] = useState(notice);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({ email: "", password: "" });
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
+    setMessage(null);
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "");
     const password = String(formData.get("password") ?? "");
@@ -38,7 +40,7 @@ export default function LoginPage({ verificationNotice = "", nextPath = null }: 
     try {
       const result = await login(email, password);
       if (!result.ok) {
-        setMessage(result.error);
+        setMessage({ text: result.error, isError: true });
         return;
       }
       // Return to the page that asked for sign-in, or open this account's home page.
@@ -53,7 +55,7 @@ export default function LoginPage({ verificationNotice = "", nextPath = null }: 
   return (
     <main className="authPage loginPage">
       <section className="authPromo">
-        <Link className="authBrand" href="/login"><span>Market</span>Hub</Link>
+        <Link className="authBrand" href="/shop"><span>Market</span>Hub</Link>
         <div className="authPromoCopy">
           <p className="authEyebrow">EVERYDAY FINDS, SIMPLIFIED</p>
           <h1>Your next<br />favourite is<br />just around<br />the corner.</h1>
@@ -95,7 +97,7 @@ export default function LoginPage({ verificationNotice = "", nextPath = null }: 
                   const value = event.currentTarget.value;
                   setErrors((current) => ({ ...current, email: emailError(value) }));
                 }}
-                onChange={() => { setErrors((current) => ({ ...current, email: "" })); setMessage(""); }}
+                onChange={() => { setErrors((current) => ({ ...current, email: "" })); setMessage(null); }}
               />
               {errors.email && <span className="fieldError" id="email-error">{errors.email}</span>}
             </div>
@@ -116,7 +118,7 @@ export default function LoginPage({ verificationNotice = "", nextPath = null }: 
                     const value = event.currentTarget.value;
                     setErrors((current) => ({ ...current, password: value ? "" : "Enter your password." }));
                   }}
-                  onChange={() => { setErrors((current) => ({ ...current, password: "" })); setMessage(""); }}
+                  onChange={() => { setErrors((current) => ({ ...current, password: "" })); setMessage(null); }}
                 />
                 <button className="passwordToggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>
                   {showPassword ? "Hide" : "Show"}
@@ -125,7 +127,7 @@ export default function LoginPage({ verificationNotice = "", nextPath = null }: 
               {errors.password && <span className="fieldError" id="password-error">{errors.password}</span>}
             </div>
 
-            {message && <p className="formMessage" role="alert">{message}</p>}
+            {message && <p className={`formMessage${message.isError ? "" : " success"}`} role={message.isError ? "alert" : "status"}>{message.text}</p>}
             <button className="authSubmit" type="submit" disabled={submitting}>
               {submitting ? "Signing you in…" : "Sign in"}<span aria-hidden="true">→</span>
             </button>

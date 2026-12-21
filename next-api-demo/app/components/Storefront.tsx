@@ -12,6 +12,7 @@ import type { RecentOrder } from "@/app/components/RecentOrders";
 import StoreFooter from "@/app/components/StoreFooter";
 import StoreHeader from "@/app/components/StoreHeader";
 import { useCart } from "@/app/components/useCart";
+import { useCoupon } from "@/app/components/useCoupon";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/lib/order-quantity";
 import type { CatalogFilters } from "@/lib/catalog";
 import type { Product } from "@/types/product";
@@ -22,6 +23,7 @@ type StorefrontProps = {
   filters: CatalogFilters;
   catalog: { products: Product[]; total: number; page: number; pageCount: number };
   categories: string[];
+  biggestDiscount: number;
   error: string;
   recentOrders: RecentOrder[];
   addresses: SavedAddress[];
@@ -41,12 +43,13 @@ function getCatalogHref(filters: Partial<CatalogFilters>) {
   return `/shop${query ? `?${query}` : ""}`;
 }
 
-export default function Storefront({ user, filters, catalog, categories, error, recentOrders, addresses, cardPaymentsEnabled }: StorefrontProps) {
+export default function Storefront({ user, filters, catalog, categories, biggestDiscount, error, recentOrders, addresses, cardPaymentsEnabled }: StorefrontProps) {
   const router = useRouter();
   const [isUpdating, startUpdate] = useTransition();
   // The controls show the new choice at once, while the server is still finding the products.
   const [chosen, setChosen] = useOptimistic(filters);
   const cart = useCart(user);
+  const coupon = useCoupon(user, cart.lines);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const isCustomer = user?.role === "customer";
@@ -89,7 +92,7 @@ export default function Storefront({ user, filters, catalog, categories, error, 
           </div>
           <div className="heroOrb heroOrbOne" aria-hidden="true" />
           <div className="heroOrb heroOrbTwo" aria-hidden="true" />
-          <div className="heroSticker" aria-hidden="true"><span>UP TO</span><strong>40%</strong><span>OFF</span></div>
+          {biggestDiscount > 0 && <div className="heroSticker" aria-hidden="true"><span>UP TO</span><strong>{biggestDiscount}%</strong><span>OFF</span></div>}
         </section>}
 
         <div className={`marketLayout${cart.canShop ? "" : " marketLayoutPreview"}`}>
@@ -137,11 +140,11 @@ export default function Storefront({ user, filters, catalog, categories, error, 
             {isCustomer && <RecentOrders orders={recentOrders} />}
           </section>
 
-          {cart.canShop && <CartPanel lines={cart.lines} count={cart.count} error={cart.error} signedIn={isCustomer} onQuantityChange={changeQuantity} onCheckout={() => setCheckoutOpen(true)} />}
+          {cart.canShop && <CartPanel lines={cart.lines} count={cart.count} error={cart.error} coupon={coupon} signedIn={isCustomer} onQuantityChange={changeQuantity} onCheckout={() => setCheckoutOpen(true)} />}
         </div>
       </div>
 
-      {checkoutOpen && user && <CheckoutDialog customerName={user.name} lines={cart.lines} addresses={addresses} cardPaymentsEnabled={cardPaymentsEnabled} waitUntilSaved={cart.waitUntilSaved} onClose={() => setCheckoutOpen(false)} onOrderPlaced={cart.clear} />}
+      {checkoutOpen && user && <CheckoutDialog customerName={user.name} lines={cart.lines} coupon={coupon} addresses={addresses} cardPaymentsEnabled={cardPaymentsEnabled} waitUntilSaved={cart.waitUntilSaved} onClose={() => setCheckoutOpen(false)} onOrderPlaced={cart.clear} />}
       <StoreFooter user={user} />
     </main>
   );

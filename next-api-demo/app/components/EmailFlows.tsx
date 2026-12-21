@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 type EmailFlow = "verify" | "request-reset" | "complete-reset";
 
 export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; token?: string }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [actionUrl, setActionUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const title = mode === "verify" ? "Verify your email" : mode === "request-reset" ? "Reset your password" : "Choose a new password";
@@ -17,7 +17,7 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
     const form = event.currentTarget;
     const formData = new FormData(form);
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     setActionUrl("");
     try {
       if (mode === "verify" || mode === "request-reset") {
@@ -29,7 +29,7 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
         });
         const data = await response.json().catch(() => null) as { message?: string; verificationUrl?: string; resetUrl?: string } | null;
         if (!response.ok) throw new Error("Could not process this request. Try again shortly.");
-        setMessage(data?.message || "If the account needs this action, instructions will be sent.");
+        setMessage({ text: data?.message || "If the account needs this action, instructions will be sent.", isError: false });
         setActionUrl(data?.verificationUrl || data?.resetUrl || "");
         form.reset();
       } else {
@@ -43,11 +43,11 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
         });
         const data = await response.json().catch(() => null) as { message?: string; error?: string } | null;
         if (!response.ok) throw new Error(data?.error || "Could not update your password.");
-        setMessage(data?.message || "Password updated. You can sign in now.");
+        setMessage({ text: data?.message || "Password updated. You can sign in now.", isError: false });
         form.reset();
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not reach the server. Try again.");
+      setMessage({ text: error instanceof Error ? error.message : "Could not reach the server. Try again.", isError: true });
     } finally {
       setBusy(false);
     }
@@ -56,7 +56,7 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
   return (
     <main className="emailActionPage">
       <section className="emailActionCard" aria-labelledby="email-action-heading">
-        <Link className="accountBrand" href="/login"><span>Market</span>Hub</Link>
+        <Link className="accountBrand" href="/shop"><span>Market</span>Hub</Link>
         <p className="accountEyebrow">ACCOUNT SECURITY</p>
         <h1 id="email-action-heading">{title}</h1>
         <p className="emailActionIntro">
@@ -66,7 +66,7 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
           <form className="emailActionForm" onSubmit={submit}>
             {(mode === "verify" || mode === "request-reset") && <><label htmlFor="email-action-email">Email address</label><input id="email-action-email" name="email" type="email" autoComplete="email" maxLength={254} required /></>}
             {mode === "complete-reset" && <><label htmlFor="reset-password">New password</label><input id="reset-password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /><label htmlFor="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></>}
-            {message && <p className="emailActionMessage" role="status">{message}</p>}
+            {message && <p className={`emailActionMessage${message.isError ? " error" : ""}`} role={message.isError ? "alert" : "status"}>{message.text}</p>}
             {actionUrl && <p className="emailActionDevLink">Local development link: <a href={actionUrl}>Open secure link</a></p>}
             <button className="accountPrimaryButton" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "verify" ? "Send verification email" : mode === "request-reset" ? "Send reset link" : "Update password"}</button>
           </form>
