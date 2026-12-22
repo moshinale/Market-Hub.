@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { useHydrated } from "@/app/components/useHydrated";
 
 type EmailFlow = "verify" | "request-reset" | "complete-reset";
 
@@ -10,6 +11,7 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [actionUrl, setActionUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const title = mode === "verify" ? "Verify your email" : mode === "request-reset" ? "Reset your password" : "Choose a new password";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -63,12 +65,12 @@ export default function EmailFlows({ mode, token = "" }: { mode: EmailFlow; toke
           {mode === "verify" ? "Enter the email you registered with and we’ll send a fresh verification link." : mode === "request-reset" ? "Enter the email linked to your account. We’ll send a secure link if the account exists." : "Use a new password with at least 8 characters. This one-time link expires after an hour."}
         </p>
         {mode === "complete-reset" && !token ? <p className="emailActionMessage error" role="alert">This reset link is missing. Request a new password reset link.</p> : (
-          <form className="emailActionForm" onSubmit={submit}>
+          <form className="emailActionForm" method="post" onSubmit={submit}>
             {(mode === "verify" || mode === "request-reset") && <><label htmlFor="email-action-email">Email address</label><input id="email-action-email" name="email" type="email" autoComplete="email" maxLength={254} required /></>}
             {mode === "complete-reset" && <><label htmlFor="reset-password">New password</label><input id="reset-password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /><label htmlFor="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></>}
             {message && <p className={`emailActionMessage${message.isError ? " error" : ""}`} role={message.isError ? "alert" : "status"}>{message.text}</p>}
             {actionUrl && <p className="emailActionDevLink">Local development link: <a href={actionUrl}>Open secure link</a></p>}
-            <button className="accountPrimaryButton" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "verify" ? "Send verification email" : mode === "request-reset" ? "Send reset link" : "Update password"}</button>
+            <button className="accountPrimaryButton" type="submit" disabled={!ready || busy}>{busy ? "Please wait…" : mode === "verify" ? "Send verification email" : mode === "request-reset" ? "Send reset link" : "Update password"}</button>
           </form>
         )}
         <p className="emailActionBack"><Link href="/login">Back to sign in</Link></p>

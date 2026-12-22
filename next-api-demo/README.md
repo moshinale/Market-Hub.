@@ -11,7 +11,7 @@ A full-stack online shop built with Next.js App Router, TypeScript, TanStack (Qu
 
 ## Requirements
 
-- Node.js 20.9 or newer (Node.js 22 LTS is recommended)
+- Node.js 22.13 or newer (use an LTS release: 22, 24, or 26)
 - npm
 - Internet access on the first local visit when the empty development catalog imports its demo products from DummyJSON
 
@@ -113,7 +113,7 @@ Set `DATABASE_BACKUP_DIR` to a persistent backup location. The deployment comman
 | TanStack Table | Products, inventory, customers, and coupons | Sorting, searching, and paging |
 | TanStack Form | Checkout, product form, and coupon form | Form values and one error message per field |
 
-Pages load their first data on the server and send it with the page, so the browser does not ask for it twice. During development, the round TanStack button in the bottom-right corner opens the Query developer tools. Production builds leave it out.
+Pages load their first data on the server and send it with the page, so the browser does not ask for it twice. During development, the round TanStack button opens the Query developer tools. It is in the bottom-left corner of the shop and product pages, and in the bottom-right corner of the other pages. Production builds leave it out.
 
 After pulling this version for the first time, run `npm.cmd install` to get the new packages. The database does not change.
 
@@ -155,8 +155,10 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `/dashboard/admin/products` (admin-only product catalog and inventory)
 - `/dashboard/staff/orders` (staff/admin order fulfillment)
 - `/tasks` (task manager page; requires sign-in)
-- `/dashboard/admin/analytics`, `/dashboard/admin/coupons`, `/dashboard/admin/customers` (admin only)
+- `/dashboard/admin/inventory`, `/dashboard/admin/orders` (stock levels, and the order queue inside the admin area)
+- `/dashboard/admin/analytics`, `/dashboard/admin/coupons`, `/dashboard/admin/customers`, `/dashboard/admin/customers/1` (admin only)
 - `/dashboard/admin/team` (invite staff and administrators, and change roles)
+- `/dashboard/admin/account` (the administrator's own profile and password)
 
 ### API
 
@@ -173,22 +175,24 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `GET /api/products` - public product search with filters, sorting, and pages
 - `POST /api/products/{id}/reviews` - save your own review after delivery
 - `DELETE /api/reviews/{id}` - delete your own review, or any review as an admin
-- `GET/PUT/POST /api/cart` - read or replace the signed-in customer's saved cart, or merge a guest cart into it
+- `GET/PUT/POST /api/cart` - read the signed-in customer's saved cart, set one product's quantity (0 removes it), or merge a guest cart into it
 - `GET /api/wishlist` - the signed-in customer's saved product IDs
 - `PUT/DELETE /api/wishlist/{productId}` - save or remove a product
 - `POST /api/coupons/check` - check a code against the cart
 - `GET/POST /api/admin/coupons`, `PATCH /api/admin/coupons/{id}` - admin-only coupon list and creation, and switching a code on or off
 - `GET /api/admin/customers` - admin-only customer list with `search`, `sort`, `dir`, and `page`
-- `PATCH /api/admin/users/{id}` - admin-only role change
+- `GET/POST /api/admin/users`, `PATCH /api/admin/users/{id}` - admin-only team list, invitation, and role change
 - `GET /api/admin/products`, `POST /api/admin/products` - admin-only listing and product creation
 - `PATCH /api/admin/products/{id}`, `DELETE /api/admin/products/{id}` - edit or archive a product
 - `POST /api/admin/products/import-samples` - import samples into an empty catalog
+- `PATCH /api/admin/inventory` - admin-only stock change for one product
+- `POST /api/admin/products/images` - admin-only product image upload; `GET /api/product-images/{filename}` shows the image
 - Product detail pages read the selected active item from SQLite by product ID.
 - `GET /api/orders` — list the signed-in customer's recent orders
 - `POST /api/orders` — validate prices and inventory, then create a COD order or start Stripe checkout
 - `GET /api/orders/1` and `PATCH /api/orders/1` — view or edit your own placed order
 - `POST /api/orders/1/cancel` — cancel your own order before fulfillment starts
-- `/dashboard/staff/orders` — staff/admin fulfillment queue and status updates
+- `GET/PATCH /api/staff/orders` — staff/admin fulfillment queue and status updates
 - `GET /api/hello` — health-style example endpoint
 - `GET /api/health` — database-aware hosting health check
 

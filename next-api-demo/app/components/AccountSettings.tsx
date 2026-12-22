@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/app/components/AuthContext";
+import { useHydrated } from "@/app/components/useHydrated";
 import { apiRequest } from "@/lib/api-client";
 import { formatDate } from "@/lib/date-format";
 import { formatPrice } from "@/lib/money";
@@ -45,6 +46,7 @@ export default function AccountSettings({
   embedded?: boolean;
 }) {
   const { logout } = useAuth();
+  const ready = useHydrated();
   const [user, setUser] = useState(initialUser);
   const [addresses, setAddresses] = useState(initialAddresses);
   const [orders] = useState(initialOrders);
@@ -169,12 +171,12 @@ export default function AccountSettings({
 
           <section className="accountPanel">
             <div className="accountPanelHeading"><span className="accountStep">02</span><div><h2>Change password</h2><p>Confirm your current password before choosing a new one.</p></div></div>
-            <form className="accountForm" onSubmit={changePassword}>
+            <form className="accountForm" method="post" onSubmit={changePassword}>
               <label htmlFor="current-password">Current password</label><input id="current-password" name="currentPassword" type="password" autoComplete="current-password" maxLength={72} required />
               <label htmlFor="new-password">New password</label><input id="new-password" name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
               <label htmlFor="confirm-new-password">Confirm new password</label><input id="confirm-new-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
               <FormMessage message={passwordMessage} />
-              <button className="accountSecondaryButton" type="submit" disabled={password.isPending}>{password.isPending ? "Updating…" : "Update password"}</button>
+              <button className="accountSecondaryButton" type="submit" disabled={!ready || password.isPending}>{password.isPending ? "Updating…" : "Update password"}</button>
             </form>
           </section>
 

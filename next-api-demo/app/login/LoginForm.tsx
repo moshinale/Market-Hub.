@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/app/components/AuthContext";
+import { useHydrated } from "@/app/components/useHydrated";
 
 function emailError(value: string) {
   if (!value.trim()) return "Enter your email address.";
@@ -18,6 +19,7 @@ type Message = { text: string; isError: boolean };
 export default function LoginForm({ notice = null, nextPath = null }: { notice?: Message | null; nextPath?: string | null }) {
   const router = useRouter();
   const { login } = useAuth();
+  const ready = useHydrated();
   const [message, setMessage] = useState(notice);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -80,7 +82,7 @@ export default function LoginForm({ notice = null, nextPath = null }: { notice?:
             <p>Enter the email and password you used to create your account.</p>
           </div>
 
-          <form className="authForm" onSubmit={handleLogin} noValidate>
+          <form className="authForm" method="post" onSubmit={handleLogin} noValidate>
             <div className="authFieldGroup">
               <label htmlFor="email">Email address</label>
               <input
@@ -128,7 +130,7 @@ export default function LoginForm({ notice = null, nextPath = null }: { notice?:
             </div>
 
             {message && <p className={`formMessage${message.isError ? "" : " success"}`} role={message.isError ? "alert" : "status"}>{message.text}</p>}
-            <button className="authSubmit" type="submit" disabled={submitting}>
+            <button className="authSubmit" type="submit" disabled={!ready || submitting}>
               {submitting ? "Signing you in…" : "Sign in"}<span aria-hidden="true">→</span>
             </button>
           </form>

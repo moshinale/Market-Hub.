@@ -8,6 +8,7 @@ Use this as a quick map while opening the code. The comments added to the main h
 - `app/api/auth/[...nextauth]/route.ts` exposes NextAuth's sign-in, callback, session, and sign-out HTTP endpoints.
 - `lib/session.ts` calls `auth()` on the server, looks the user up again in the database, and compares `sessionVersion`. This makes the current database role authoritative and lets a password change invalidate older sessions.
 - `app/components/AuthContext.tsx` shares login, signup, session, and logout state with interactive React components. It improves UI state; server routes still enforce authentication and roles.
+- `app/components/useHydrated.ts` keeps the submit button of every password form off until the page's JavaScript is running. Before that, the browser would send the form by itself and show the password in the address bar.
 - Admin and staff pages use server-side role checks. Public signup always assigns the customer role. `scripts/promote-admin.mjs` is a command-line helper for an existing local account, not a public admin-signup route.
 
 ## Database and validation

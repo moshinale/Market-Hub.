@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/app/components/AuthContext";
+import { useHydrated } from "@/app/components/useHydrated";
 
 type SignupErrors = { name: string; email: string; password: string; confirmPassword: string };
 
@@ -29,6 +30,7 @@ function validatePassword(value: string) {
 
 export default function SignupPage() {
   const { signup } = useAuth();
+  const ready = useHydrated();
   const [message, setMessage] = useState("");
   const [verificationUrl, setVerificationUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -100,7 +102,7 @@ export default function SignupPage() {
             <p>It only takes a moment. Then you can order, save products and follow your parcels.</p>
           </div>
 
-          <form className="authForm" onSubmit={handleSignup} noValidate>
+          <form className="authForm" method="post" onSubmit={handleSignup} noValidate>
             <div className="authFieldGroup">
               <label htmlFor="name">Your name</label>
               <input
@@ -179,7 +181,7 @@ export default function SignupPage() {
 
             {message && <p className={`formMessage ${message.startsWith("Account created") ? "success" : ""}`} role="status">{message}</p>}
             {verificationUrl && <p className="formMessage success" role="status">Local development: <a href={verificationUrl}>open the verification link</a>.</p>}
-            <button className="authSubmit" type="submit" disabled={submitting}>
+            <button className="authSubmit" type="submit" disabled={!ready || submitting}>
               {submitting ? "Creating your account…" : "Create account"}<span aria-hidden="true">→</span>
             </button>
           </form>

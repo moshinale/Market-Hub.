@@ -4,13 +4,13 @@ This guide prepares the project for a small, single-instance deployment on Rende
 
 ## 1. Put the project in a Git repository
 
-The repository root must be the `next-api-demo` folder: it should contain `package.json`, `prisma/`, and `app/` at its top level. In VS Code, open that folder before using Source Control. Create a private GitHub repository and publish the project there.
+The app is in the `next-api-demo` folder of the repository. `render.yaml` tells Render to build and start the app in that folder (`rootDir`). If you publish `next-api-demo` as a repository of its own, remove the `rootDir` line.
 
-Do not upload `.env`, `dev.db`, or `backups/`. The `.gitignore` file now excludes these local secrets and database files. Keep `.env.example` as the safe list of required settings.
+Do not upload `.env`, `dev.db`, or `backups/`. The `.gitignore` file excludes these local secrets and database files. Keep `.env.example` as the safe list of required settings.
 
 ## 2. Create the Render service
 
-In Render, choose **New → Blueprint** and connect the GitHub repository. Render reads [`render.yaml`](./render.yaml), which sets the Node runtime, build/start commands, health check, persistent disk, and non-secret environment values. Review the plan and disk before creating the service. A paid service is required for a persistent disk. Keep this app at one instance while it uses SQLite; Render does not allow a disk-backed service to scale to multiple instances. Redeploys briefly stop the app while Render switches the disk to the new instance.
+In Render, choose **New → Blueprint** and connect the GitHub repository. Set **Blueprint Path** to `next-api-demo/render.yaml`, because Render looks for the file in the top folder by default. Render reads [`render.yaml`](./render.yaml), which sets the Node runtime, build/start commands, health check, persistent disk, and non-secret environment values. Review the plan and disk before creating the service. A paid service is required for a persistent disk. Keep this app at one instance while it uses SQLite; Render does not allow a disk-backed service to scale to multiple instances. Redeploys briefly stop the app while Render switches the disk to the new instance.
 
 ## 3. Add private environment settings
 

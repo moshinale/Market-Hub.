@@ -35,10 +35,10 @@ export default function StoreHeader({ user, cartCount, initialSearch = "" }: Sto
   return (
     <header className="marketHeader">
       <Link className="marketBrand" href="/shop"><span>Market</span>Hub</Link>
-      <form className="marketSearchContainer" role="search" onSubmit={submitSearch} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+      <form className="marketSearchContainer" role="search" action="/shop" onSubmit={submitSearch} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
         <div className="marketSearch">
           <label className="srOnly" htmlFor="store-search">Search products</label>
-          <input id="store-search" type="search" placeholder="Search products, brands and more" autoComplete="off" maxLength={100} value={search} onFocus={() => setOpen(true)} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }} onChange={(event) => { setSearch(event.target.value); setOpen(true); }} />
+          <input id="store-search" name="search" type="search" placeholder="Search products, brands and more" autoComplete="off" maxLength={100} value={search} onFocus={() => setOpen(true)} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }} onChange={(event) => { setSearch(event.target.value); setOpen(true); }} />
           <button type="submit" aria-label="Search">⌕</button>
         </div>
         {open && query.length >= 2 && settledQuery === query && suggestions && (
