@@ -1,7 +1,15 @@
 import bcrypt from "bcryptjs";
 import { getCurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/database/prisma";
+import { getAccountDetails } from "@/backend/services/account";
 import { passwordChangeSchema, profileSchema } from "@/shared/account-input";
+
+// The signed-in person's profile and latest orders.
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ error: "Sign in to view your account." }, { status: 401 });
+  return Response.json(await getAccountDetails(user));
+}
 
 export async function PATCH(request: Request) {
   // APIs verify the signed-in user on the server; client context is only UI state.

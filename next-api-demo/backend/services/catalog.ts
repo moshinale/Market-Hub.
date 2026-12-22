@@ -5,6 +5,7 @@ import { prisma } from "@/backend/database/prisma";
 import { toProductView } from "@/backend/services/products";
 import { importSampleCatalogIfEmpty } from "@/backend/services/sample-catalog";
 import type { CatalogFilters } from "@/shared/catalog-filters";
+import type { ShopCatalog } from "@/shared/types/api";
 
 export const CATALOG_PAGE_SIZE = 24;
 
@@ -73,7 +74,7 @@ export async function seedDemoCatalog() {
 }
 
 // What the shop page lists. A broken database shows a message there instead of breaking the whole page.
-export async function loadShopCatalog(filters: CatalogFilters) {
+export async function loadShopCatalog(filters: CatalogFilters): Promise<ShopCatalog> {
   try {
     let categories = await getCategories();
     if (categories.length === 0) {

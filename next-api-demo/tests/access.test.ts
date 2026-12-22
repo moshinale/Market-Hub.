@@ -4,6 +4,8 @@ import { GET as readOrder } from "@/backend/api/orders/[id]/route";
 import OrderPage from "@/app/orders/[id]/page";
 import CustomerDashboard from "@/app/dashboard/customer/page";
 import ShopPage from "@/app/shop/page";
+import { shopQuery } from "@/frontend/data/queries";
+import { parseCatalogFilters } from "@/shared/catalog-filters";
 import { getSafePath } from "@/shared/safe-path";
 import { prisma } from "@/backend/database/prisma";
 import { getCurrentUser, requireRole } from "@/backend/auth/session";
@@ -85,9 +87,10 @@ describe("public shop", () => {
     const page = await openShop();
     const { props } = page.props.children;
     expect(props.user).toBeNull();
-    expect(props.catalog.products.map((item: { id: number }) => item.id)).toEqual([product.id]);
-    expect(props).toMatchObject({ recentOrders: [], addresses: [] });
-    expect(page.props.cache.getQueryCache().getAll()).toEqual([]);
+    // The page carries the products, and nothing that belongs to a customer: no orders, addresses or wishlist.
+    const cache = page.props.cache;
+    expect(cache.getQueryData(shopQuery(parseCatalogFilters({})).queryKey)?.catalog.products.map((item: { id: number }) => item.id)).toEqual([product.id]);
+    expect(cache.getQueryCache().getAll().map((query: { queryKey: unknown[] }) => query.queryKey[0])).toEqual(["shop"]);
   });
 
   it("opens as a preview for administrators", async () => {

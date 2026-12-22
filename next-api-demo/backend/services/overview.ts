@@ -2,9 +2,10 @@ import "server-only";
 
 import { prisma } from "@/backend/database/prisma";
 import { formatDate } from "@/shared/date-format";
+import type { AdminOverview } from "@/shared/types/api";
 
 // The numbers, newest orders, and stock warnings on the admin's first page.
-export async function getOverview() {
+export async function getOverview(): Promise<AdminOverview> {
   const [activeProducts, lowStockCount, outOfStockCount, openOrders, recentOrders, stockAlerts] = await Promise.all([
     prisma.product.count({ where: { isActive: true } }),
     prisma.product.count({ where: { isActive: true, stock: { gt: 0, lte: 5 } } }),

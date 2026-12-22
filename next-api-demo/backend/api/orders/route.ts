@@ -1,5 +1,6 @@
 import { prisma } from "@/backend/database/prisma";
 import { getCurrentUser } from "@/backend/auth/session";
+import { getRecentOrders } from "@/backend/services/account";
 import { claimCoupon, CouponError, findUsableCoupon, getCouponDiscount } from "@/backend/services/coupons";
 import { recordOrderStatus } from "@/backend/services/order-history";
 import { removeFromSavedCart } from "@/backend/services/cart";
@@ -20,14 +21,7 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Sign in to view orders." }, { status: 401 });
 
-  const orders = await prisma.order.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    include: { items: true },
-  });
-
-  return Response.json({ orders });
+  return Response.json({ orders: await getRecentOrders(user.id) });
 }
 
 export async function POST(request: Request) {

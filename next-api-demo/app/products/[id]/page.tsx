@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import ProductDetail from "@/frontend/pages/ProductDetail";
 import { getActiveProductById } from "@/backend/services/products";
-import { wishlistQuery } from "@/frontend/data/queries";
-import { getOwnReview, getReviews, hasReceivedProduct } from "@/backend/services/reviews";
+import { productQuery, reviewsQuery, wishlistQuery } from "@/frontend/data/queries";
+import { getProductReviews } from "@/backend/services/reviews";
 import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
 import { getCurrentUser } from "@/backend/auth/session";
 import { getWishlistIds } from "@/backend/services/wishlist";
@@ -24,24 +24,18 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
 
   const user = await getCurrentUser();
   const customerId = user?.role === "customer" ? user.id : null;
-  const [reviews, canReview, ownReview, wishlistIds] = await Promise.all([
-    getReviews(product.id),
-    customerId ? hasReceivedProduct(customerId, product.id) : false,
-    customerId ? getOwnReview(customerId, product.id) : null,
+  const [reviews, wishlistIds] = await Promise.all([
+    getProductReviews(product.id, customerId),
     customerId ? getWishlistIds(customerId) : [],
   ]);
 
   const cache = createServerCache();
+  cache.setQueryData(productQuery(product.id).queryKey, product);
+  cache.setQueryData(reviewsQuery(product.id, customerId).queryKey, reviews);
   if (customerId) cache.setQueryData(wishlistQuery(customerId).queryKey, wishlistIds);
   return (
     <WithServerCache cache={cache}>
-      <ProductDetail
-        product={product}
-        user={user && { id: user.id, name: user.name, role: user.role }}
-        reviews={reviews}
-        canReview={canReview}
-        ownReview={ownReview}
-      />
+      <ProductDetail productId={product.id} user={user && { id: user.id, name: user.name, role: user.role }} />
     </WithServerCache>
   );
 }

@@ -1,4 +1,4 @@
-import type { SavedAddress } from "@/shared/types/store";
+import type { Product } from "@/shared/types/product";
 
 // The data the backend gives to the frontend. Both sides use these types, so they cannot drift apart.
 export type TaskSummary = { id: number; title: string };
@@ -20,9 +20,31 @@ export type AdminCoupon = {
   status: "Active" | "Off" | "Expired" | "Used up";
 };
 
+export type ProductReviews = {
+  reviews: PublicReview[];
+  // Only filled for a signed-in customer: may they review, and what did they write?
+  canReview: boolean;
+  ownReview: { id: number; rating: number; comment: string } | null;
+};
+
+// What the shop page shows. error is a message when the products could not be loaded.
+export type ShopCatalog = {
+  catalog: { products: Product[]; total: number; page: number; pageCount: number };
+  categories: string[];
+  biggestDiscount: number;
+  error: string;
+};
+
+export type RecentOrder = {
+  id: number;
+  status: string;
+  total: number;
+  createdAt: string;
+  items: Array<{ id: number; title: string; quantity: number }>;
+};
+
 export type AccountDetails = {
   user: { id: number; name: string; email: string; role: string; emailVerified: boolean };
-  addresses: SavedAddress[];
   orders: Array<{ id: number; status: string; total: number; createdAt: string; trackingCode: string | null }>;
 };
 
@@ -37,11 +59,17 @@ export type CustomerDetails = {
   id: number;
   name: string;
   email: string;
-  createdAt: Date;
-  emailVerifiedAt: Date | null;
+  createdAt: string;
+  emailVerifiedAt: string | null;
   orderCount: number;
   spent: number;
-  orders: Array<{ id: number; status: string; paymentStatus: string; total: number; createdAt: Date; itemCount: number }>;
+  orders: Array<{ id: number; status: string; paymentStatus: string; total: number; createdAt: string; itemCount: number }>;
+};
+
+export type AdminOverview = {
+  metrics: { activeProducts: number; lowStockCount: number; outOfStockCount: number; openOrders: number };
+  recentOrders: Array<{ id: number; customerName: string; customerEmail: string; total: number; status: string; trackingCode: string | null; createdAt: string }>;
+  stockAlerts: Array<{ id: number; title: string; category: string; stock: number; sku: string | null }>;
 };
 
 type OrderBasics = {

@@ -1,21 +1,27 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import ProductCard from "@/frontend/components/ProductCard";
 import StoreFooter from "@/frontend/components/StoreFooter";
 import StoreHeader from "@/frontend/components/StoreHeader";
+import { wishlistProductsQuery } from "@/frontend/data/queries";
 import { useCart } from "@/frontend/hooks/useCart";
 import { useWishlist } from "@/frontend/hooks/useWishlist";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/shared/order-quantity";
 import type { Product } from "@/shared/types/product";
 import type { StoreUser } from "@/shared/types/store";
 
-export default function WishlistPage({ user, initialProducts }: { user: StoreUser; initialProducts: Product[] }) {
+const noProducts: Product[] = [];
+
+export default function WishlistPage({ user }: { user: StoreUser }) {
   const cart = useCart(user);
   const { productIds } = useWishlist(user);
+  // The saved products come from the API. The server page puts the first copy in the cache.
+  const { data: saved = noProducts } = useQuery(wishlistProductsQuery(user?.role === "customer" ? user.id : null));
   // A product leaves the page as soon as its heart is cleared.
-  const products = initialProducts.filter((product) => productIds.includes(product.id));
+  const products = saved.filter((product) => productIds.includes(product.id));
   const [message, setMessage] = useState("");
 
   function addToCart(product: Product) {

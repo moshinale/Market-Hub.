@@ -1,9 +1,13 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import QueryNotice from "@/frontend/components/QueryNotice";
 import RevenueChart from "@/frontend/components/RevenueChart";
+import { analyticsQuery } from "@/frontend/data/queries";
 import { analyticsRanges } from "@/shared/analytics-ranges";
 import type { AnalyticsRange } from "@/shared/analytics-ranges";
 import { formatPrice } from "@/shared/money";
-import type { SalesAnalytics } from "@/shared/types/api";
 
 const readable = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll("-", " ");
 
@@ -31,7 +35,11 @@ function BarList({ rows, empty }: { rows: BarRow[]; empty: string }) {
   );
 }
 
-export default function AdminAnalytics({ range, data }: { range: AnalyticsRange; data: SalesAnalytics }) {
+// The numbers come from the API. The links below change the range in the address, and the page asks again for that range.
+export default function AdminAnalytics({ range }: { range: AnalyticsRange }) {
+  const analytics = useQuery(analyticsQuery(range));
+  if (!analytics.data) return <QueryNotice error={analytics.error} onRetry={() => void analytics.refetch()} />;
+  const data = analytics.data;
   const { current, previous } = data;
   const cards = [
     { label: "Revenue", text: formatPrice(current.revenue), current: current.revenue, previous: previous.revenue },

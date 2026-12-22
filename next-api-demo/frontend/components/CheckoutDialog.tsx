@@ -1,7 +1,7 @@
 "use client";
 
 import { revalidateLogic } from "@tanstack/react-form";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -30,6 +30,7 @@ const focusableElements = "button:not(:disabled), input:not(:disabled), select:n
 
 export default function CheckoutDialog({ customerName, lines, coupon, addresses, cardPaymentsEnabled, waitUntilSaved, onClose, onOrderPlaced }: CheckoutDialogProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const preferredAddress = addresses.find((address) => address.isDefault) ?? addresses[0];
   const dialogRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -46,6 +47,7 @@ export default function CheckoutDialog({ customerName, lines, coupon, addresses,
     onSuccess: ({ order: placed, checkoutUrl }) => {
       if (!placed?.id) throw new Error("The server responded, but did not confirm the order. Check Recent orders before trying again.");
       coupon.remove();
+      void queryClient.invalidateQueries({ queryKey: ["recent-orders"] });
       if (checkoutUrl) window.location.assign(checkoutUrl);
       else {
         onOrderPlaced();

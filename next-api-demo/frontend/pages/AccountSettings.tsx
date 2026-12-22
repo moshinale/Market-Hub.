@@ -1,12 +1,14 @@
 "use client";
 
 import { revalidateLogic } from "@tanstack/react-form";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/frontend/components/AuthContext";
 import { useAppForm, useFormProps } from "@/frontend/components/form";
+import QueryNotice from "@/frontend/components/QueryNotice";
 import { apiRequest } from "@/frontend/data/api-client";
+import { accountQuery, addressesQuery } from "@/frontend/data/queries";
 import { useHydrated } from "@/frontend/hooks/useHydrated";
 import { getFieldErrors } from "@/frontend/utils/form-errors";
 import { passwordChangeFormSchema, profileSchema } from "@/shared/account-input";
@@ -23,13 +25,17 @@ function FormMessage({ message }: { message: Message }) {
 }
 const success = (text: string): Message => ({ text, isError: false });
 const failure = (text: string): Message => ({ text, isError: true });
+const noAddresses: SavedAddress[] = [];
 
 // The answer from the server, shown under the form that was saved.
 const getResult = ({ error, isSuccess }: { error: Error | null; isSuccess: boolean }, text: string) => error ? failure(error.message) : isSuccess ? success(text) : null;
 
 function ProfileForm({ user }: { user: AccountDetails["user"] }) {
+  const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (body: { name: string }) => apiRequest<{ user: { name: string } }>("/api/account", { method: "PATCH", body }),
+    // The name on this page comes from the cache, so load it again.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountQuery(user.id).queryKey }),
   });
   const form = useAppForm({
     defaultValues: { name: user.name },
@@ -122,24 +128,24 @@ function AddressForm({ address, message, isSaving, onSave, onCancel }: AddressFo
   );
 }
 
-export default function AccountSettings({ user, addresses: savedAddresses, orders, embedded = false }: AccountDetails & { embedded?: boolean }) {
+// The profile, orders and addresses come from the API through TanStack Query.
+export default function AccountSettings({ userId, embedded = false }: { userId: number; embedded?: boolean }) {
   const { logout } = useAuth();
-  const [addresses, setAddresses] = useState(savedAddresses);
+  const queryClient = useQueryClient();
+  const account = useQuery(accountQuery(userId));
+  const { data: addresses = noAddresses } = useQuery(addressesQuery(userId));
   const [editing, setEditing] = useState<SavedAddress | null>(null);
   const [addressMessage, setAddressMessage] = useState<Message>(null);
   const [deleteAddressId, setDeleteAddressId] = useState<number | null>(null);
-  const dashboardHref = user.role === "admin" ? "/dashboard/admin" : user.role === "staff" ? "/dashboard/staff" : "/shop";
-  const dashboardLabel = user.role === "admin" ? "Admin dashboard" : user.role === "staff" ? "Staff dashboard" : "Back to shop";
+  // After any change, load the list again so it matches the database (including which address is the default).
+  const reloadAddresses = () => queryClient.invalidateQueries({ queryKey: addressesQuery(userId).queryKey });
 
   const saveAddress = useMutation({
     mutationFn: ({ id, ...body }: AddressValues & { id?: number }) => apiRequest<{ address: SavedAddress }>(id ? `/api/account/addresses/${id}` : "/api/account/addresses", { method: id ? "PATCH" : "POST", body }),
     onMutate: () => setAddressMessage(null),
     onError: (error) => setAddressMessage(failure(error.message)),
-    onSuccess: ({ address: saved }, { id }) => {
-      setAddresses((current) => {
-        const next = id ? current.map((address) => address.id === id ? saved : address) : [...current, saved];
-        return next.map((address) => address.id !== saved.id && saved.isDefault ? { ...address, isDefault: false } : address);
-      });
+    onSuccess: async (_saved, { id }) => {
+      await reloadAddresses();
       setEditing(null);
       setAddressMessage(success(id ? "Address updated." : "Address saved."));
     },
@@ -148,8 +154,8 @@ export default function AccountSettings({ user, addresses: savedAddresses, order
     mutationFn: (id: number) => apiRequest(`/api/account/addresses/${id}`, { method: "PATCH", body: { isDefault: true } }),
     onMutate: () => setAddressMessage(null),
     onError: (error) => setAddressMessage(failure(error.message)),
-    onSuccess: (_result, id) => {
-      setAddresses((current) => current.map((address) => ({ ...address, isDefault: address.id === id })));
+    onSuccess: async () => {
+      await reloadAddresses();
       setAddressMessage(success("Default delivery address updated."));
     },
   });
@@ -157,17 +163,18 @@ export default function AccountSettings({ user, addresses: savedAddresses, order
     mutationFn: (id: number) => apiRequest(`/api/account/addresses/${id}`, { method: "DELETE" }),
     onMutate: () => setAddressMessage(null),
     onError: (error) => setAddressMessage(failure(error.message)),
-    onSuccess: (_result, id) => {
-      setAddresses((current) => {
-        const next = current.filter((address) => address.id !== id);
-        if (!next.some((address) => address.isDefault) && next[0]) next[0] = { ...next[0], isDefault: true };
-        return next;
-      });
+    onSuccess: async (_result, id) => {
+      await reloadAddresses();
       if (editing?.id === id) setEditing(null);
       setDeleteAddressId(null);
       setAddressMessage(success("Saved address removed."));
     },
   });
+
+  if (!account.data) return <QueryNotice error={account.error} onRetry={() => void account.refetch()} />;
+  const { user, orders } = account.data;
+  const dashboardHref = user.role === "admin" ? "/dashboard/admin" : user.role === "staff" ? "/dashboard/staff" : "/shop";
+  const dashboardLabel = user.role === "admin" ? "Admin dashboard" : user.role === "staff" ? "Staff dashboard" : "Back to shop";
 
   return (
     <main className={`accountPage${embedded ? " embeddedAdminAccountPage" : ""}`}>

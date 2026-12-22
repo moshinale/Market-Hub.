@@ -1,31 +1,32 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import QueryNotice from "@/frontend/components/QueryNotice";
 import ReviewSection from "@/frontend/components/ReviewSection";
 import StoreFooter from "@/frontend/components/StoreFooter";
 import StoreHeader from "@/frontend/components/StoreHeader";
+import { productQuery } from "@/frontend/data/queries";
 import { useCart } from "@/frontend/hooks/useCart";
 import WishlistButton from "@/frontend/components/WishlistButton";
 import { shouldOptimizeProductImage } from "@/frontend/utils/image-optimization";
 import { formatPrice } from "@/shared/money";
 import { canBuyProduct, getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/shared/order-quantity";
 import { getSalePrice } from "@/shared/order-totals";
-import type { PublicReview } from "@/shared/types/api";
 import type { Product } from "@/shared/types/product";
 import type { StoreUser } from "@/shared/types/store";
 
-type ProductDetailProps = {
-  product: Product;
-  user: StoreUser;
-  reviews: PublicReview[];
-  canReview: boolean;
-  ownReview: { id: number; rating: number; comment: string } | null;
-};
+// The product comes from the API through TanStack Query. The server page puts the first copy in the cache.
+export default function ProductDetail({ productId, user }: { productId: number; user: StoreUser }) {
+  const query = useQuery(productQuery(productId));
+  if (!query.data) return <QueryNotice error={query.error} onRetry={() => void query.refetch()} />;
+  return <ProductView product={query.data} user={user} />;
+}
 
-export default function ProductDetail({ product, user, reviews, canReview, ownReview }: ProductDetailProps) {
+function ProductView({ product, user }: { product: Product; user: StoreUser }) {
   const minQuantity = getMinimumQuantity(product);
   const available = canBuyProduct(product);
   const cart = useCart(user);
@@ -134,7 +135,7 @@ export default function ProductDetail({ product, user, reviews, canReview, ownRe
           </dl>
         </section>
 
-        <ReviewSection product={product} user={user} reviews={reviews} canReview={canReview} ownReview={ownReview} />
+        <ReviewSection product={product} user={user} />
 
         <Link className="backToMarket" href="/shop">← Continue browsing products</Link>
       </div>

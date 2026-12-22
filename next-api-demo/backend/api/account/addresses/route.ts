@@ -2,6 +2,7 @@ import { z } from "zod";
 import { addressFields } from "@/shared/address-input";
 import { getCurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/database/prisma";
+import { getSavedAddresses } from "@/backend/services/account";
 
 const addressSchema = z.object({
   ...addressFields,
@@ -9,6 +10,12 @@ const addressSchema = z.object({
   phone: addressFields.phone.optional().default(""),
   isDefault: z.boolean().optional().default(false),
 });
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ error: "Sign in to see your addresses." }, { status: 401 });
+  return Response.json({ addresses: await getSavedAddresses(user.id) });
+}
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();

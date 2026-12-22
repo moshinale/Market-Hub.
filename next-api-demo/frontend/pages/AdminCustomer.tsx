@@ -1,9 +1,16 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import QueryNotice from "@/frontend/components/QueryNotice";
+import { customerQuery } from "@/frontend/data/queries";
 import { formatDate } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
-import type { CustomerDetails } from "@/shared/types/api";
 
-export default function AdminCustomer({ customer }: { customer: CustomerDetails }) {
+export default function AdminCustomer({ id }: { id: number }) {
+  const query = useQuery(customerQuery(id));
+  if (!query.data) return <QueryNotice error={query.error} onRetry={() => void query.refetch()} />;
+  const customer = query.data;
   return (
     <main className="adminProductsPage">
       <div className="adminProductsContainer">

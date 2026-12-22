@@ -75,5 +75,12 @@ export async function getCustomer(id: number): Promise<CustomerDetails | null> {
     prisma.order.count({ where: { userId: id, ...visibleOrder } }),
     prisma.order.aggregate({ where: { userId: id, ...paidOrder }, _sum: { total: true } }),
   ]);
-  return { ...customer, orders: orders.map(({ _count, ...order }) => ({ ...order, itemCount: _count.items })), orderCount, spent: payments._sum.total ?? 0 };
+  return {
+    ...customer,
+    createdAt: customer.createdAt.toISOString(),
+    emailVerifiedAt: customer.emailVerifiedAt?.toISOString() ?? null,
+    orders: orders.map(({ _count, ...order }) => ({ ...order, createdAt: order.createdAt.toISOString(), itemCount: _count.items })),
+    orderCount,
+    spent: payments._sum.total ?? 0,
+  };
 }

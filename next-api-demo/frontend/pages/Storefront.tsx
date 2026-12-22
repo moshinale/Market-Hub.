@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
@@ -8,46 +9,43 @@ import CheckoutDialog from "@/frontend/components/CheckoutDialog";
 import Pagination from "@/frontend/components/Pagination";
 import ProductCard from "@/frontend/components/ProductCard";
 import RecentOrders from "@/frontend/components/RecentOrders";
-import type { RecentOrder } from "@/frontend/components/RecentOrders";
 import StoreFooter from "@/frontend/components/StoreFooter";
 import StoreHeader from "@/frontend/components/StoreHeader";
+import { addressesQuery, recentOrdersQuery, shopQuery } from "@/frontend/data/queries";
 import { useCart } from "@/frontend/hooks/useCart";
 import { useCoupon } from "@/frontend/hooks/useCoupon";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/shared/order-quantity";
+import { getCatalogParams } from "@/shared/catalog-filters";
 import type { CatalogFilters } from "@/shared/catalog-filters";
+import type { RecentOrder, ShopCatalog } from "@/shared/types/api";
 import type { Product } from "@/shared/types/product";
 import type { SavedAddress, StoreUser } from "@/shared/types/store";
 
-type StorefrontProps = {
-  user: StoreUser;
-  filters: CatalogFilters;
-  catalog: { products: Product[]; total: number; page: number; pageCount: number };
-  categories: string[];
-  biggestDiscount: number;
-  error: string;
-  recentOrders: RecentOrder[];
-  addresses: SavedAddress[];
-  cardPaymentsEnabled: boolean;
-};
+// The products, orders and addresses come from the API through TanStack Query.
+// The page only passes who is signed in, the filters from the address, and the card setting.
+type StorefrontProps = { user: StoreUser; filters: CatalogFilters; cardPaymentsEnabled: boolean };
+
+const noOrders: RecentOrder[] = [];
+const noAddresses: SavedAddress[] = [];
+const emptyShop: ShopCatalog = { catalog: { products: [], total: 0, page: 1, pageCount: 1 }, categories: [], biggestDiscount: 0, error: "" };
 
 // Filters live in the URL, so results can be shared, bookmarked, and reached with the Back button.
 function getCatalogHref(filters: Partial<CatalogFilters>) {
-  const params = new URLSearchParams();
-  if (filters.search) params.set("search", filters.search);
-  if (filters.category) params.set("category", filters.category);
-  if (filters.sort && filters.sort !== "featured") params.set("sort", filters.sort);
-  if (filters.inStock) params.set("inStock", "1");
-  if (filters.onSale) params.set("onSale", "1");
-  if (filters.page && filters.page > 1) params.set("page", String(filters.page));
-  const query = params.toString();
+  const query = getCatalogParams(filters);
   return `/shop${query ? `?${query}` : ""}`;
 }
 
-export default function Storefront({ user, filters, catalog, categories, biggestDiscount, error, recentOrders, addresses, cardPaymentsEnabled }: StorefrontProps) {
+export default function Storefront({ user, filters, cardPaymentsEnabled }: StorefrontProps) {
   const router = useRouter();
   const [isUpdating, startUpdate] = useTransition();
   // The controls show the new choice at once, while the server is still finding the products.
   const [chosen, setChosen] = useOptimistic(filters);
+  const customerId = user?.role === "customer" ? user.id : null;
+  const shop = useQuery(shopQuery(filters));
+  const { data: recentOrders = noOrders } = useQuery(recentOrdersQuery(customerId));
+  const { data: addresses = noAddresses } = useQuery(addressesQuery(customerId));
+  const { catalog, categories, biggestDiscount } = shop.data ?? emptyShop;
+  const error = shop.error?.message ?? shop.data?.error ?? "";
   const cart = useCart(user);
   const coupon = useCoupon(user, cart.lines);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -127,7 +125,7 @@ export default function Storefront({ user, filters, catalog, categories, biggest
               {hasFilters && <Link href={getCatalogHref({ sort: filters.sort })} scroll={false}>Clear filters</Link>}
             </div>
 
-            {error ? <div className="marketNotice" role="alert">{error} <button type="button" onClick={() => router.refresh()}>Try again</button></div>
+            {error ? <div className="marketNotice" role="alert">{error} <button type="button" onClick={() => void shop.refetch()}>Try again</button></div>
               : catalog.products.length === 0 && <div className="emptyCatalog">{hasFilters ? "No products match your filters. Try a different search or clear the filters." : "The catalog is empty. A store admin can add products or import samples from the Products page."}</div>}
 
             <div className="marketProductGrid" aria-busy={isUpdating}>

@@ -109,11 +109,11 @@ Set `DATABASE_BACKUP_DIR` to a persistent backup location. The deployment comman
 
 | Library | Where it is used | What it does |
 | --- | --- | --- |
-| TanStack Query | Cart, wishlist, search suggestions, order tracking, staff orders, tasks, and all admin lists | Keeps server data in one shared cache, loads it again after a change, and refreshes open orders |
+| TanStack Query | Every screen: shop, product page and reviews, wishlist, account, cart, order tracking, tasks, and all admin pages | Each screen loads its data from the API into one shared cache, loads it again after a change, and refreshes open orders |
 | TanStack Table | Products, inventory, customers, and coupons | Sorting, searching, and paging |
 | TanStack Form | Checkout, product form, and coupon form | Form values and one error message per field |
 
-Pages load their first data on the server and send it with the page, so the browser does not ask for it twice. During development, the round TanStack button opens the Query developer tools. It is in the bottom-left corner of the shop and product pages, and in the bottom-right corner of the other pages. Production builds leave it out.
+A server page only fills the cache with the same answer the API would give, and sends it with the page, so the browser does not ask for it twice. The screens never receive their data as props. During development, the round TanStack button opens the Query developer tools. It is in the bottom-left corner of the shop and product pages, and in the bottom-right corner of the other pages. Production builds leave it out.
 
 After pulling this version for the first time, run `npm.cmd install` to get the new packages. The database does not change.
 
@@ -162,7 +162,7 @@ After changing `backend/database/schema.prisma`, run `npm.cmd run db:migrate`, t
 
 ### API
 
-- `PATCH /api/account` and `/api/account/addresses` (profile, password, and saved delivery addresses)
+- `GET/PATCH /api/account` and `GET/POST /api/account/addresses` (profile and recent orders, password, and saved delivery addresses)
 - `/api/auth/verify-email` and `/api/auth/password-reset` (one-time account links)
 - `POST /api/payments/stripe/webhook` (signed Stripe Checkout events)
 - `POST /api/auth/signup` — create a customer account
@@ -173,14 +173,18 @@ After changing `backend/database/schema.prisma`, run `npm.cmd run db:migrate`, t
 - `PATCH /api/tasks` — update `{ "id": 1, "title": "..." }`
 - `DELETE /api/tasks?id=1` — delete a task
 - `GET /api/products` - public product search with filters, sorting, and pages
-- `POST /api/products/{id}/reviews` - save your own review after delivery
+- `GET /api/shop` - everything the shop page shows: products, categories, and the biggest discount
+- `GET /api/products/{id}` - one active product
+- `GET/POST /api/products/{id}/reviews` - read the reviews (a signed-in customer also learns if they may review and what they wrote), or save your own review after delivery
 - `DELETE /api/reviews/{id}` - delete your own review, or any review as an admin
 - `GET/PUT/POST /api/cart` - read the signed-in customer's saved cart, set one product's quantity (0 removes it), or merge a guest cart into it
 - `GET /api/wishlist` - the signed-in customer's saved product IDs
+- `GET /api/wishlist/products` - the saved products themselves
 - `PUT/DELETE /api/wishlist/{productId}` - save or remove a product
 - `POST /api/coupons/check` - check a code against the cart
 - `GET/POST /api/admin/coupons`, `PATCH /api/admin/coupons/{id}` - admin-only coupon list and creation, and switching a code on or off
-- `GET /api/admin/customers` - admin-only customer list with `search`, `sort`, `dir`, and `page`
+- `GET /api/admin/customers` - admin-only customer list with `search`, `sort`, `dir`, and `page`; `GET /api/admin/customers/{id}` - one customer with their orders
+- `GET /api/admin/overview` and `GET /api/admin/analytics?range=7d` - admin-only dashboard numbers and sales analytics
 - `GET/POST /api/admin/users`, `PATCH /api/admin/users/{id}` - admin-only team list, invitation, and role change
 - `GET /api/admin/products`, `POST /api/admin/products` - admin-only listing and product creation
 - `PATCH /api/admin/products/{id}`, `DELETE /api/admin/products/{id}` - edit or archive a product

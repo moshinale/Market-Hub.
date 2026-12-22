@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/backend/auth/session";
 import { getOverview } from "@/backend/services/overview";
+import { overviewQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
 import AdminDashboard from "@/frontend/pages/AdminDashboard";
 
 export const metadata: Metadata = {
@@ -10,5 +12,7 @@ export const metadata: Metadata = {
 
 export default async function AdminDashboardPage() {
   const admin = await requireRole("admin");
-  return <AdminDashboard adminName={admin.name} {...await getOverview()} />;
+  const cache = createServerCache();
+  cache.setQueryData(overviewQuery.queryKey, await getOverview());
+  return <WithServerCache cache={cache}><AdminDashboard adminName={admin.name} /></WithServerCache>;
 }

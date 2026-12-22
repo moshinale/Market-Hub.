@@ -1,29 +1,49 @@
 import { hydrate, QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { GET as readAccount } from "@/backend/api/account/route";
+import { GET as listAddresses } from "@/backend/api/account/addresses/route";
+import { GET as readAnalytics } from "@/backend/api/admin/analytics/route";
 import { GET as listCoupons } from "@/backend/api/admin/coupons/route";
 import { GET as listCustomers } from "@/backend/api/admin/customers/route";
+import { GET as readCustomer } from "@/backend/api/admin/customers/[id]/route";
+import { GET as readOverview } from "@/backend/api/admin/overview/route";
 import { GET as listProducts } from "@/backend/api/admin/products/route";
 import { GET as listTeam } from "@/backend/api/admin/users/route";
+import { GET as listOrders } from "@/backend/api/orders/route";
 import { GET as readOrder } from "@/backend/api/orders/[id]/route";
+import { GET as readProduct } from "@/backend/api/products/[id]/route";
+import { GET as readReviews } from "@/backend/api/products/[id]/reviews/route";
+import { GET as readShop } from "@/backend/api/shop/route";
 import { GET as listStaffOrders } from "@/backend/api/staff/orders/route";
 import { GET as listTasks } from "@/backend/api/tasks/route";
 import { GET as readWishlist } from "@/backend/api/wishlist/route";
+import { GET as readWishlistProducts } from "@/backend/api/wishlist/products/route";
+import AccountPage from "@/app/account/page";
 import CouponsPage from "@/app/dashboard/admin/coupons/page";
+import AdminDashboardPage from "@/app/dashboard/admin/page";
+import AnalyticsPage from "@/app/dashboard/admin/analytics/page";
+import CustomerPage from "@/app/dashboard/admin/customers/[id]/page";
 import CustomersPage from "@/app/dashboard/admin/customers/page";
 import AdminOrdersPage from "@/app/dashboard/admin/orders/page";
 import AdminProductsPage from "@/app/dashboard/admin/products/page";
 import AdminTeamPage from "@/app/dashboard/admin/team/page";
 import OrderPage from "@/app/orders/[id]/page";
+import ProductPage from "@/app/products/[id]/page";
+import ShopPage from "@/app/shop/page";
 import TasksPage from "@/app/tasks/page";
 import WishlistRoute from "@/app/wishlist/page";
 import { adminProductInputSchema } from "@/shared/admin-product-input";
 import { ApiError } from "@/frontend/data/api-client";
 import { couponInputSchema } from "@/shared/coupon-input";
+import { parseCatalogFilters } from "@/shared/catalog-filters";
 import { getCustomerParams, parseCustomerFilters } from "@/shared/customer-filters";
 import { getFieldErrors } from "@/frontend/utils/form-errors";
 import { deliverySchema } from "@/shared/order-input";
 import { prisma } from "@/backend/database/prisma";
-import { adminProductsQuery, couponsQuery, customersQuery, orderQuery, staffOrdersQuery, tasksQuery, teamQuery, wishlistQuery } from "@/frontend/data/queries";
+import {
+  accountQuery, addressesQuery, adminProductsQuery, analyticsQuery, couponsQuery, customerQuery, customersQuery, orderQuery, overviewQuery,
+  productQuery, recentOrdersQuery, reviewsQuery, shopQuery, staffOrdersQuery, tasksQuery, teamQuery, wishlistProductsQuery, wishlistQuery,
+} from "@/frontend/data/queries";
 import { makeQueryClient } from "@/frontend/data/query-client";
 import { WithServerCache } from "@/frontend/data/server-cache";
 import { getCurrentUser, requireRole } from "@/backend/auth/session";
@@ -81,6 +101,19 @@ describe("data prepared by the server", () => {
     const customers = openInBrowser(customersPage).getQueryData(customersQuery(parseCustomerFilters(new URLSearchParams(address))).queryKey);
     expect(customers).toMatchObject({ total: 1 });
     expect(customers).toEqual(await json(listCustomers(jsonRequest("/api/admin/customers?sort=spent&dir=desc", "GET"))));
+
+    const overview = openInBrowser(await AdminDashboardPage()).getQueryData(overviewQuery.queryKey);
+    expect(overview).toMatchObject({ metrics: { activeProducts: 1 } });
+    expect(overview).toEqual(await json(readOverview()));
+
+    const analytics = openInBrowser(await AnalyticsPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ range: "7d" }) })).getQueryData(analyticsQuery("7d").queryKey);
+    expect(analytics).toMatchObject({ current: { paidOrders: 1 } });
+    expect(analytics).toEqual(await json(readAnalytics(jsonRequest("/api/admin/analytics?range=7d", "GET"))));
+
+    const customerPage = await CustomerPage({ params: Promise.resolve({ id: String(customer.id) }), searchParams: Promise.resolve({}) });
+    const record = openInBrowser(customerPage).getQueryData(customerQuery(customer.id).queryKey);
+    expect(record).toMatchObject({ id: customer.id, orderCount: 1 });
+    expect(record).toEqual((await json(readCustomer(jsonRequest("/", "GET"), routeParams(customer.id)))).customer);
   });
 
   it("is the same as what the API returns on customer pages", async () => {
@@ -88,6 +121,27 @@ describe("data prepared by the server", () => {
     const product = await createProduct();
     const order = await createOrder({ userId: customer.id, productId: product.id });
     await prisma.wishlistItem.create({ data: { userId: customer.id, productId: product.id } });
+    await prisma.address.create({ data: { userId: customer.id, recipientName: "Sara Khan", streetAddress: "1 Mall Road", city: "Lahore", isDefault: true } });
+    const json = async (response: Response | Promise<Response>) => (await response).json();
+
+    const shopPage = openInBrowser(await ShopPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }));
+    const shop = shopPage.getQueryData(shopQuery(parseCatalogFilters({})).queryKey);
+    expect(shop).toMatchObject({ catalog: { total: 1 }, error: "" });
+    expect(shop).toEqual(await json(readShop(jsonRequest("/api/shop", "GET"))));
+    expect(shopPage.getQueryData(recentOrdersQuery(customer.id).queryKey)).toEqual((await json(listOrders())).orders);
+    expect(shopPage.getQueryData(addressesQuery(customer.id).queryKey)).toEqual((await json(listAddresses())).addresses);
+
+    const productPage = openInBrowser(await ProductPage({ params: Promise.resolve({ id: String(product.id) }), searchParams: Promise.resolve({}) }));
+    expect(productPage.getQueryData(productQuery(product.id).queryKey)).toEqual((await json(readProduct(jsonRequest("/", "GET"), routeParams(product.id)))).product);
+    const reviews = productPage.getQueryData(reviewsQuery(product.id, customer.id).queryKey);
+    expect(reviews).toMatchObject({ reviews: [], canReview: false, ownReview: null });
+    expect(reviews).toEqual(await json(readReviews(jsonRequest("/", "GET"), routeParams(product.id))));
+
+    const accountPage = openInBrowser(await AccountPage());
+    const account = accountPage.getQueryData(accountQuery(customer.id).queryKey);
+    expect(account).toMatchObject({ user: { id: customer.id }, orders: [{ id: order.id }] });
+    expect(account).toEqual(await json(readAccount()));
+    expect(accountPage.getQueryData(addressesQuery(customer.id).queryKey)).toHaveLength(1);
 
     const page = await OrderPage({ params: Promise.resolve({ id: String(order.id) }), searchParams: Promise.resolve({}) });
     const tracked = openInBrowser(page).getQueryData(orderQuery(order.id).queryKey);
@@ -97,6 +151,10 @@ describe("data prepared by the server", () => {
     const wishlist = openInBrowser(await WishlistRoute()).getQueryData(wishlistQuery(customer.id).queryKey);
     expect(wishlist).toEqual([product.id]);
     expect(wishlist).toEqual((await (await readWishlist()).json()).productIds);
+
+    const savedProducts = openInBrowser(await WishlistRoute()).getQueryData(wishlistProductsQuery(customer.id).queryKey);
+    expect(savedProducts).toHaveLength(1);
+    expect(savedProducts).toEqual((await json(readWishlistProducts())).products);
 
     const tasks = openInBrowser(await TasksPage()).getQueryData(tasksQuery.queryKey);
     expect(tasks).toEqual((await (await listTasks()).json()).tasks);
@@ -123,6 +181,50 @@ describe("access to the new lists", () => {
     expect(await (await readWishlist()).json()).toEqual({ productIds: [] });
     vi.mocked(getCurrentUser).mockResolvedValue(null);
     expect((await readWishlist()).status).toBe(401);
+  });
+});
+
+describe("access to the new routes", () => {
+  it.each(["staff", "customer"] as const)("hides the admin numbers from a %s", async (role) => {
+    await signInAs(role);
+    expect((await readOverview()).status).toBe(403);
+    expect((await readAnalytics(jsonRequest("/api/admin/analytics", "GET"))).status).toBe(403);
+    expect((await readCustomer(jsonRequest("/", "GET"), routeParams(1))).status).toBe(403);
+  });
+
+  it("asks guests to sign in for anything personal", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    for (const response of [await readOverview(), await readAccount(), await listAddresses(), await listOrders(), await readWishlistProducts()]) {
+      expect(response.status).toBe(401);
+    }
+  });
+
+  it("lets anybody read an active product and its reviews, and nothing else", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    const product = await createProduct();
+    const archived = await createProduct({ isActive: false });
+    expect(await (await readReviews(jsonRequest("/", "GET"), routeParams(product.id))).json()).toEqual({ reviews: [], canReview: false, ownReview: null });
+    expect((await readProduct(jsonRequest("/", "GET"), routeParams(product.id))).status).toBe(200);
+    for (const id of [archived.id, 9999]) {
+      expect((await readProduct(jsonRequest("/", "GET"), routeParams(id))).status).toBe(404);
+      expect((await readReviews(jsonRequest("/", "GET"), routeParams(id))).status).toBe(404);
+    }
+    expect((await readShop(jsonRequest("/api/shop?sort=nonsense&page=-3", "GET"))).status).toBe(200);
+  });
+
+  it("tells a customer who got the product that they can review it, and what they wrote", async () => {
+    const customer = await signInAs("customer");
+    const product = await createProduct();
+    await createOrder({ userId: customer.id, productId: product.id, status: "delivered", paymentStatus: "paid" });
+    const load = async () => (await readReviews(jsonRequest("/", "GET"), routeParams(product.id))).json();
+    expect(await load()).toMatchObject({ canReview: true, ownReview: null });
+
+    const written = await prisma.review.create({ data: { productId: product.id, userId: customer.id, rating: 4, comment: "Works well." } });
+    const loaded = await load();
+    expect(loaded.ownReview).toEqual({ id: written.id, rating: 4, comment: "Works well." });
+    expect(loaded.reviews).toHaveLength(1);
+    // Other people see the review under a short name, never the email.
+    expect(JSON.stringify(loaded.reviews)).not.toContain(customer.email);
   });
 });
 

@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/backend/database/prisma";
 import type { Prisma } from "@/backend/generated/prisma/client";
-import type { PublicReview } from "@/shared/types/api";
+import type { ProductReviews, PublicReview } from "@/shared/types/api";
 
 // Show "Sara K." instead of a customer's full name on public pages.
 export function publicName(name: string) {
@@ -32,6 +32,16 @@ export async function getReviews(productId: number): Promise<PublicReview[]> {
 // The review this customer already wrote, so the page can offer to change it.
 export function getOwnReview(userId: number, productId: number) {
   return prisma.review.findUnique({ where: { productId_userId: { productId, userId } }, select: { id: true, rating: true, comment: true } });
+}
+
+// Everything the reviews area needs. A signed-in customer also learns if they may review and what they wrote.
+export async function getProductReviews(productId: number, customerId: number | null): Promise<ProductReviews> {
+  const [reviews, canReview, ownReview] = await Promise.all([
+    getReviews(productId),
+    customerId ? hasReceivedProduct(customerId, productId) : false,
+    customerId ? getOwnReview(customerId, productId) : null,
+  ]);
+  return { reviews, canReview, ownReview };
 }
 
 // Save the average on the product so the catalog can sort by it without reading every review.

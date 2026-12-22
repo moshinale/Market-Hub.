@@ -1,7 +1,17 @@
 import { parseId, requireCustomerApi } from "@/backend/auth/customer-api";
+import { getCurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/database/prisma";
-import { hasReceivedProduct, refreshProductRating } from "@/backend/services/reviews";
+import { getProductReviews, hasReceivedProduct, refreshProductRating } from "@/backend/services/reviews";
 import { reviewSchema } from "@/shared/review-input";
+
+// Anyone can read the reviews. A signed-in customer also learns if they may review and what they wrote.
+export async function GET(_request: Request, context: RouteContext<"/api/products/[id]/reviews">) {
+  const productId = parseId((await context.params).id);
+  const product = productId ? await prisma.product.findFirst({ where: { id: productId, isActive: true }, select: { id: true } }) : null;
+  if (!product) return Response.json({ error: "Product not found." }, { status: 404 });
+  const user = await getCurrentUser();
+  return Response.json(await getProductReviews(product.id, user?.role === "customer" ? user.id : null));
+}
 
 // Create a review, or replace the customer's earlier review of the same product.
 export async function POST(request: Request, context: RouteContext<"/api/products/[id]/reviews">) {

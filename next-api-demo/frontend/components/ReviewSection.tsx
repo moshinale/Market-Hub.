@@ -1,26 +1,21 @@
 "use client";
 
 import { revalidateLogic } from "@tanstack/react-form";
-import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useAppForm, useFormProps } from "@/frontend/components/form";
 import { apiRequest } from "@/frontend/data/api-client";
+import { productQuery, reviewsQuery } from "@/frontend/data/queries";
 import { getFieldErrors } from "@/frontend/utils/form-errors";
 import { formatDate } from "@/shared/date-format";
 import { reviewSchema } from "@/shared/review-input";
-import type { PublicReview } from "@/shared/types/api";
+import type { ProductReviews } from "@/shared/types/api";
 import type { Product } from "@/shared/types/product";
 import type { StoreUser } from "@/shared/types/store";
 
 type ReviewValues = { rating: number; comment: string };
-type ReviewSectionProps = {
-  product: Product;
-  user: StoreUser;
-  reviews: PublicReview[];
-  canReview: boolean;
-  ownReview: (ReviewValues & { id: number }) | null;
-};
+type ReviewSectionProps = { product: Product; user: StoreUser };
+const noReviews: ProductReviews = { reviews: [], canReview: false, ownReview: null };
 
 const ratingNames = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
 
@@ -29,7 +24,7 @@ function Stars({ rating }: { rating: number }) {
   return <div className="reviewStars" role="img" aria-label={`${filled} out of 5 stars`}>{"★".repeat(filled)}{"☆".repeat(5 - filled)}</div>;
 }
 
-function ReviewForm({ ownReview, busy, onSave, onDelete }: { ownReview: ReviewSectionProps["ownReview"]; busy: boolean; onSave: (review: ReviewValues) => void; onDelete: (id: number) => void }) {
+function ReviewForm({ ownReview, busy, onSave, onDelete }: { ownReview: ProductReviews["ownReview"]; busy: boolean; onSave: (review: ReviewValues) => void; onDelete: (id: number) => void }) {
   const form = useAppForm({
     defaultValues: { rating: ownReview?.rating ?? 0, comment: ownReview?.comment ?? "" },
     // Check on submit first, then again on every change, so nobody sees errors while still typing.
@@ -63,21 +58,26 @@ function ReviewForm({ ownReview, busy, onSave, onDelete }: { ownReview: ReviewSe
   );
 }
 
-export default function ReviewSection({ product, user, reviews, canReview, ownReview }: ReviewSectionProps) {
-  const router = useRouter();
-  const [isRefreshing, startRefresh] = useTransition();
+export default function ReviewSection({ product, user }: ReviewSectionProps) {
+  const queryClient = useQueryClient();
+  // The reviews come from the API. A signed-in customer also gets their own review and whether they may write one.
+  const reviewList = reviewsQuery(product.id, user?.role === "customer" ? user.id : null);
+  const { data: { reviews, canReview, ownReview } = noReviews, isFetching } = useQuery(reviewList);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const sampleReviews = product.reviews ?? [];
   const verifiedCount = product.reviewCount ?? 0;
 
-  // Reviews are drawn by the server, so ask it for the page again after each change.
+  // A change also moves the product's average rating, so load the reviews and the product again.
   const { mutate: send, isPending: busy } = useMutation({
     mutationFn: ({ url, method, body }: { url: string; method: "POST" | "DELETE"; body?: object; done: string }) => apiRequest(url, { method, body }),
     onMutate: () => setMessage(null),
     onError: (error) => setMessage({ text: error.message, isError: true }),
-    onSuccess: (_result, { done }) => {
+    onSuccess: async (_result, { done }) => {
       setMessage({ text: done, isError: false });
-      startRefresh(() => router.refresh());
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: reviewList.queryKey }),
+        queryClient.invalidateQueries({ queryKey: productQuery(product.id).queryKey }),
+      ]);
     },
   });
 
@@ -90,7 +90,7 @@ export default function ReviewSection({ product, user, reviews, canReview, ownRe
   }
 
   return (
-    <section className="productReviews" id="product-reviews" aria-labelledby="reviews-heading" aria-busy={isRefreshing}>
+    <section className="productReviews" id="product-reviews" aria-labelledby="reviews-heading" aria-busy={isFetching}>
       <div className="detailSectionHeading"><p className="marketEyebrow">SHOPPER VOICES</p><h2 id="reviews-heading">Customer reviews</h2></div>
       <div className="reviewSummary">{product.rating > 0 && <strong>★ {product.rating.toFixed(1)}</strong>}<span>{product.rating === 0 ? "No reviews yet." : verifiedCount > 0 ? `out of 5 from ${verifiedCount} verified ${verifiedCount === 1 ? "buyer" : "buyers"}` : "sample rating. No verified reviews yet."}</span></div>
       {message && <p className={message.isError ? "checkoutError" : "cartNotice"} role={message.isError ? "alert" : "status"}>{message.text}</p>}

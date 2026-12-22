@@ -1,33 +1,12 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import QueryNotice from "@/frontend/components/QueryNotice";
+import { overviewQuery } from "@/frontend/data/queries";
 
 type IconName = "overview" | "products" | "orders" | "store" | "arrow";
-
-type AdminDashboardProps = {
-  adminName: string;
-  metrics: {
-    activeProducts: number;
-    lowStockCount: number;
-    outOfStockCount: number;
-    openOrders: number;
-  };
-  recentOrders: Array<{
-    id: number;
-    customerName: string;
-    customerEmail: string;
-    total: number;
-    status: string;
-    trackingCode: string | null;
-    createdAt: string;
-  }>;
-  stockAlerts: Array<{
-    id: number;
-    title: string;
-    category: string;
-    stock: number;
-    sku: string | null;
-  }>;
-};
 
 function Icon({ name }: { name: IconName }) {
   const shapes: Record<IconName, ReactNode> = {
@@ -49,12 +28,11 @@ function readableStatus(status: string) {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
-export default function AdminDashboard({
-  adminName,
-  metrics,
-  recentOrders,
-  stockAlerts,
-}: AdminDashboardProps) {
+// The numbers, newest orders and stock warnings come from the API, and are checked again every 30 seconds.
+export default function AdminDashboard({ adminName }: { adminName: string }) {
+  const overview = useQuery(overviewQuery);
+  if (!overview.data) return <QueryNotice error={overview.error} onRetry={() => void overview.refetch()} />;
+  const { metrics, recentOrders, stockAlerts } = overview.data;
   const displayName = adminName.trim() || "Administrator";
   const nameParts = displayName.split(/\s+/);
   const firstName = nameParts[0];

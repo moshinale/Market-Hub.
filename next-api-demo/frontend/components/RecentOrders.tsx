@@ -1,11 +1,7 @@
 import Link from "next/link";
 import { formatDate } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
-
-export type RecentOrder = {
-  id: number; status: string; total: number; createdAt: Date;
-  items: Array<{ id: number; title: string; quantity: number }>;
-};
+import type { RecentOrder } from "@/shared/types/api";
 
 export default function RecentOrders({ orders }: { orders: RecentOrder[] }) {
   return (

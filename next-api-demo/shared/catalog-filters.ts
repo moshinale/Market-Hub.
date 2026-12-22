@@ -6,6 +6,18 @@ export type CatalogFilters = { search: string; category: string; sort: SortMode;
 type RawParams = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
+// The filters as a query string. The shop page address and the /api/shop address both use it.
+export function getCatalogParams(filters: Partial<CatalogFilters>) {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.category) params.set("category", filters.category);
+  if (filters.sort && filters.sort !== "featured") params.set("sort", filters.sort);
+  if (filters.inStock) params.set("inStock", "1");
+  if (filters.onSale) params.set("onSale", "1");
+  if (filters.page && filters.page > 1) params.set("page", String(filters.page));
+  return params.toString();
+}
+
 export function parseCatalogFilters(params: RawParams): CatalogFilters {
   const sort = first(params.sort) as SortMode;
   const page = Number.parseInt(first(params.page), 10);

@@ -1,11 +1,15 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "@/frontend/data/api-client";
-import type { AdminCoupon, CustomerPage, StaffOrder, TaskSummary, TeamMember, TrackedOrder } from "@/shared/types/api";
+import type { AccountDetails, AdminCoupon, AdminOverview, CustomerDetails, CustomerPage, ProductReviews, RecentOrder, SalesAnalytics, ShopCatalog, StaffOrder, TaskSummary, TeamMember, TrackedOrder } from "@/shared/types/api";
+import type { AnalyticsRange } from "@/shared/analytics-ranges";
+import { getCatalogParams } from "@/shared/catalog-filters";
+import type { CatalogFilters } from "@/shared/catalog-filters";
 import { getCustomerParams } from "@/shared/customer-filters";
 import type { CustomerFilters } from "@/shared/customer-filters";
 import { loadCustomerCart, loadGuestCart } from "@/frontend/data/guest-cart";
 import { loadSavedCoupon } from "@/frontend/data/saved-coupon";
 import type { Product } from "@/shared/types/product";
+import type { SavedAddress } from "@/shared/types/store";
 
 // Each query has one name (its key) and one way to load it. Server pages fill the same keys
 // with data from the database, so the browser starts with it instead of loading it again.
@@ -81,4 +85,62 @@ export const customersQuery = (filters: CustomerFilters) => queryOptions({
   queryKey: ["customers", filters],
   queryFn: ({ signal }) => apiRequest<CustomerPage>(`/api/admin/customers?${getCustomerParams(filters)}`, { signal }),
   placeholderData: keepPreviousData,
+});
+
+// The shop page. The filters are part of the key, so every search and page has its own saved answer.
+export const shopQuery = (filters: CatalogFilters) => queryOptions({
+  queryKey: ["shop", filters],
+  queryFn: ({ signal }) => apiRequest<ShopCatalog>(`/api/shop?${getCatalogParams(filters)}`, { signal }),
+});
+
+export const productQuery = (id: number) => queryOptions({
+  queryKey: ["product", id],
+  queryFn: async ({ signal }) => (await apiRequest<{ product: Product }>(`/api/products/${id}`, { signal })).product,
+});
+
+// Reviews come with what the signed-in customer may do, so the customer is part of the key.
+export const reviewsQuery = (productId: number, customerId: number | null) => queryOptions({
+  queryKey: ["reviews", productId, customerId ?? "guest"],
+  queryFn: ({ signal }) => apiRequest<ProductReviews>(`/api/products/${productId}/reviews`, { signal }),
+});
+
+export const wishlistProductsQuery = (customerId: number | null) => queryOptions({
+  queryKey: ["wishlist-products", customerId],
+  queryFn: async ({ signal }) => (await apiRequest<{ products: Product[] }>("/api/wishlist/products", { signal })).products,
+  enabled: customerId !== null,
+});
+
+export const recentOrdersQuery = (customerId: number | null) => queryOptions({
+  queryKey: ["recent-orders", customerId],
+  queryFn: async ({ signal }) => (await apiRequest<{ orders: RecentOrder[] }>("/api/orders", { signal })).orders,
+  enabled: customerId !== null,
+});
+
+export const accountQuery = (userId: number) => queryOptions({
+  queryKey: ["account", userId],
+  queryFn: ({ signal }) => apiRequest<AccountDetails>("/api/account", { signal }),
+});
+
+// The shop's checkout and the account page share these, so a change on one shows on the other.
+export const addressesQuery = (userId: number | null) => queryOptions({
+  queryKey: ["addresses", userId],
+  queryFn: async ({ signal }) => (await apiRequest<{ addresses: SavedAddress[] }>("/api/account/addresses", { signal })).addresses,
+  enabled: userId !== null,
+});
+
+export const overviewQuery = queryOptions({
+  queryKey: ["admin-overview"],
+  queryFn: ({ signal }) => apiRequest<AdminOverview>("/api/admin/overview", { signal }),
+  // New orders and low stock appear without a reload.
+  refetchInterval: 30_000,
+});
+
+export const analyticsQuery = (range: AnalyticsRange) => queryOptions({
+  queryKey: ["analytics", range],
+  queryFn: ({ signal }) => apiRequest<SalesAnalytics>(`/api/admin/analytics?range=${range}`, { signal }),
+});
+
+export const customerQuery = (id: number) => queryOptions({
+  queryKey: ["customer", id],
+  queryFn: async ({ signal }) => (await apiRequest<{ customer: CustomerDetails }>(`/api/admin/customers/${id}`, { signal })).customer,
 });
