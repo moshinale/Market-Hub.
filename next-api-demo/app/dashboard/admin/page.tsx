@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import AdminDashboard from "@/app/components/AdminDashboard";
-import { prisma } from "@/lib/prisma";
-import { formatDate } from "@/lib/date-format";
-import { requireRole } from "@/lib/session";
+import AdminDashboard from "@/frontend/pages/AdminDashboard";
+import { prisma } from "@/backend/database/prisma";
+import { formatDate } from "@/shared/date-format";
+import { requireRole } from "@/backend/auth/session";
 
 export const metadata: Metadata = {
   title: "MarketHub Admin | Overview",

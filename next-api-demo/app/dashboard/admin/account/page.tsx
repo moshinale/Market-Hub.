@@ -1,6 +1,6 @@
-import AccountSettings from "@/app/components/AccountSettings";
-import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/session";
+import AccountSettings from "@/frontend/pages/AccountSettings";
+import { prisma } from "@/backend/database/prisma";
+import { requireRole } from "@/backend/auth/session";
 
 export default async function AdminAccountPage() {
   const user = await requireRole("admin");

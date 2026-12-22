@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { POST as placeOrder } from "@/app/api/orders/route";
-import { PATCH as editOrder } from "@/app/api/orders/[id]/route";
-import { PATCH as editProduct } from "@/app/api/admin/products/[id]/route";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { POST as placeOrder } from "@/backend/api/orders/route";
+import { PATCH as editOrder } from "@/backend/api/orders/[id]/route";
+import { PATCH as editProduct } from "@/backend/api/admin/products/[id]/route";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 const orderBody = (productId: number, quantity: number, shippingCity = "Lahore") => ({
   shippingName: "Test Customer", shippingAddress: "1 Test Street", shippingCity,

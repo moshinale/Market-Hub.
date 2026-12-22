@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { GET as readCart, POST as mergeCart, PUT as saveLine } from "@/app/api/cart/route";
-import { POST as placeOrder } from "@/app/api/orders/route";
-import { POST as postReview } from "@/app/api/products/[id]/reviews/route";
-import { DELETE as deleteReview } from "@/app/api/reviews/[id]/route";
-import { DELETE as unsaveProduct, PUT as saveProduct } from "@/app/api/wishlist/[productId]/route";
-import { prisma } from "@/lib/prisma";
-import { getActiveProductById } from "@/lib/products";
-import { getReviews } from "@/lib/reviews";
-import { getCurrentUser } from "@/lib/session";
+import { GET as readCart, POST as mergeCart, PUT as saveLine } from "@/backend/api/cart/route";
+import { POST as placeOrder } from "@/backend/api/orders/route";
+import { POST as postReview } from "@/backend/api/products/[id]/reviews/route";
+import { DELETE as deleteReview } from "@/backend/api/reviews/[id]/route";
+import { DELETE as unsaveProduct, PUT as saveProduct } from "@/backend/api/wishlist/[productId]/route";
+import { prisma } from "@/backend/database/prisma";
+import { getActiveProductById } from "@/backend/services/products";
+import { getReviews } from "@/backend/services/reviews";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 async function signIn(role: "customer" | "staff" | "admin" = "customer") {
   const user = await createUser(role);

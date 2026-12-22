@@ -1,5 +1,5 @@
-import LoginForm from "@/app/login/LoginForm";
-import { getSafePath } from "@/lib/safe-path";
+import LoginForm from "@/frontend/pages/LoginForm";
+import { getSafePath } from "@/shared/safe-path";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ verification?: string | string[]; password?: string | string[]; next?: string | string[] }> }) {
   const params = await searchParams;

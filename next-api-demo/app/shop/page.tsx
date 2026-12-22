@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import Storefront from "@/app/components/Storefront";
-import { getBiggestDiscount, getCategories, parseCatalogFilters, searchCatalog, seedDemoCatalog } from "@/lib/catalog";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
-import { wishlistQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { isStripeConfigured } from "@/lib/stripe-payments";
-import { getWishlistIds } from "@/lib/wishlist";
+import Storefront from "@/frontend/pages/Storefront";
+import { getBiggestDiscount, getCategories, parseCatalogFilters, searchCatalog, seedDemoCatalog } from "@/backend/services/catalog";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
+import { wishlistQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { isStripeConfigured } from "@/backend/services/stripe-payments";
+import { getWishlistIds } from "@/backend/services/wishlist";
 
 export const metadata: Metadata = {
   title: "MarketHub | Shop",

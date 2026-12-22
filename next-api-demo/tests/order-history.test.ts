@@ -1,15 +1,15 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { POST as placeOrder } from "@/app/api/orders/route";
-import { GET as readOrder } from "@/app/api/orders/[id]/route";
-import { POST as cancelOwnOrder } from "@/app/api/orders/[id]/cancel/route";
-import { PATCH as updateOrderStatus } from "@/app/api/staff/orders/route";
-import { POST as stripeWebhook } from "@/app/api/payments/stripe/webhook/route";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { POST as placeOrder } from "@/backend/api/orders/route";
+import { GET as readOrder } from "@/backend/api/orders/[id]/route";
+import { POST as cancelOwnOrder } from "@/backend/api/orders/[id]/cancel/route";
+import { PATCH as updateOrderStatus } from "@/backend/api/staff/orders/route";
+import { POST as stripeWebhook } from "@/backend/api/payments/stripe/webhook/route";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 afterEach(() => { delete process.env.STRIPE_WEBHOOK_SECRET; });
 

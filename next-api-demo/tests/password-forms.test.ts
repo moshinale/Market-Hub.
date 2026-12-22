@@ -3,14 +3,14 @@ import { createElement } from "react";
 import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import AccountSettings from "@/app/components/AccountSettings";
-import EmailFlows from "@/app/components/EmailFlows";
-import LoginForm from "@/app/login/LoginForm";
-import SignupPage from "@/app/signup/page";
+import AccountSettings from "@/frontend/pages/AccountSettings";
+import EmailFlows from "@/frontend/pages/EmailFlows";
+import LoginForm from "@/frontend/pages/LoginForm";
+import SignupPage from "@/frontend/pages/SignupForm";
 
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({}) }));
+vi.mock("@/frontend/components/AuthContext", () => ({ useAuth: () => ({}) }));
 
 // What the browser has before the page's JavaScript is running.
 const getServerHtml = (page: ReactElement) => renderToString(createElement(QueryClientProvider, { client: new QueryClient() }, page));

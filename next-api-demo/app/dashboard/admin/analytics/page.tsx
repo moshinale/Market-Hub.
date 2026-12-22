@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import RevenueChart from "@/app/components/RevenueChart";
-import { analyticsRanges, getSalesAnalytics, parseAnalyticsRange } from "@/lib/analytics";
-import { formatPrice } from "@/lib/money";
-import { requireRole } from "@/lib/session";
+import RevenueChart from "@/frontend/components/RevenueChart";
+import { analyticsRanges, getSalesAnalytics, parseAnalyticsRange } from "@/backend/services/analytics";
+import { formatPrice } from "@/shared/money";
+import { requireRole } from "@/backend/auth/session";
 
 export const metadata: Metadata = { title: "MarketHub Admin | Sales analytics" };
 

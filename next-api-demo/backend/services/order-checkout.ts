@@ -1,0 +1,70 @@
+import { randomBytes } from "node:crypto";
+import { getMinimumQuantity } from "@/shared/order-quantity";
+import { getSalePrice } from "@/shared/order-totals";
+import { prisma } from "@/backend/database/prisma";
+import type { Prisma } from "@/backend/generated/prisma/client";
+
+type ProductTransaction = Pick<Prisma.TransactionClient, "product">;
+
+export class InsufficientStockError extends Error {}
+export class ProductServiceError extends Error {}
+
+export type PricedOrderItem = {
+  productId: number;
+  title: string;
+  unitPrice: number;
+  quantity: number;
+  thumbnail: string;
+};
+
+// Read prices from our catalog, not the browser cart, so clients cannot set their own prices.
+export async function getPricedOrderItems(
+  requested: Array<{ productId: number; quantity: number }>,
+  database: ProductTransaction = prisma,
+  alreadyOrdered: Map<number, number> = new Map(),
+): Promise<PricedOrderItem[]> {
+  const products = await database.product.findMany({
+    where: {
+      id: { in: requested.map((item) => item.productId) },
+      isActive: true,
+    },
+  });
+  const productsById = new Map(products.map((product) => [product.id, product]));
+
+  return requested.map(({ productId, quantity }) => {
+    const product = productsById.get(productId);
+    if (!product) throw new ProductServiceError("A product is no longer available.");
+
+    // An older order may keep a quantity from before minimums were enforced, but cannot change to one.
+    const minimum = getMinimumQuantity(product);
+    if (quantity < minimum && alreadyOrdered.get(productId) !== quantity) {
+      throw new ProductServiceError(`${product.title} has a minimum order of ${minimum}.`);
+    }
+
+    const unitPrice = getSalePrice(product);
+    return { productId, title: product.title, unitPrice, quantity, thumbnail: product.thumbnail };
+  });
+}
+
+// Decrease available inventory conditionally inside the order transaction. The stock condition
+// prevents two customers from buying the last item at the same time.
+export async function reserveProductStock(database: ProductTransaction, items: PricedOrderItem[]) {
+  for (const item of items) {
+    const result = await database.product.updateMany({
+      where: { id: item.productId, isActive: true, stock: { gte: item.quantity } },
+      data: { stock: { decrement: item.quantity } },
+    });
+
+    if (result.count !== 1) {
+      const product = await database.product.findUnique({ where: { id: item.productId } });
+      if (!product || !product.isActive) {
+        throw new ProductServiceError("A product is no longer available.");
+      }
+      throw new InsufficientStockError(`Only ${product.stock} of ${product.title} are currently available.`);
+    }
+  }
+}
+
+export function createTrackingCode() {
+  return `MH-${randomBytes(4).toString("hex").toUpperCase()}`;
+}

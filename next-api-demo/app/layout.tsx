@@ -1,10 +1,10 @@
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { Metadata } from "next";
-import { AuthProvider } from "@/app/components/AuthContext";
-import QueryProvider from "@/app/components/QueryProvider";
-import ThemeSwitcher from "@/app/components/ThemeSwitcher";
-import { themeScript } from "@/lib/theme";
-import "./globals.css";
+import { AuthProvider } from "@/frontend/components/AuthContext";
+import QueryProvider from "@/frontend/components/QueryProvider";
+import ThemeSwitcher from "@/frontend/components/ThemeSwitcher";
+import { themeScript } from "@/frontend/utils/theme";
+import "@/frontend/styles/globals.css";
 
 export const metadata: Metadata = {
   title: "MarketHub",

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { getLoginIdentifiers, isLoginBlocked, recordFailedLogin } from "@/lib/login-rate-limit";
+import { getLoginIdentifiers, isLoginBlocked, recordFailedLogin } from "@/backend/auth/login-rate-limit";
 
 const identifiersFor = (email: string, ip?: string) =>
   getLoginIdentifiers(email, new Request("http://localhost:3000", { headers: ip ? { "x-forwarded-for": ip } : {} }));

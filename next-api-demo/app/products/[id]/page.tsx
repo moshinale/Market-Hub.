@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import ProductDetail from "@/app/products/[id]/ProductDetail";
-import { prisma } from "@/lib/prisma";
-import { getActiveProductById } from "@/lib/products";
-import { wishlistQuery } from "@/lib/queries";
-import { getReviews, hasReceivedProduct } from "@/lib/reviews";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { getCurrentUser } from "@/lib/session";
-import { getWishlistIds } from "@/lib/wishlist";
+import ProductDetail from "@/frontend/pages/ProductDetail";
+import { prisma } from "@/backend/database/prisma";
+import { getActiveProductById } from "@/backend/services/products";
+import { wishlistQuery } from "@/frontend/data/queries";
+import { getReviews, hasReceivedProduct } from "@/backend/services/reviews";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { getCurrentUser } from "@/backend/auth/session";
+import { getWishlistIds } from "@/backend/services/wishlist";
 
 // Archived and unknown products are not available on the public page.
 // cache() lets the page and its metadata share one database read.

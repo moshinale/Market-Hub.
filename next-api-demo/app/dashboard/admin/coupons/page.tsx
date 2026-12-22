@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import AdminCoupons from "@/app/components/AdminCoupons";
-import { getCoupons } from "@/lib/coupons";
-import { couponsQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { requireRole } from "@/lib/session";
+import AdminCoupons from "@/frontend/pages/AdminCoupons";
+import { getCoupons } from "@/backend/services/coupons";
+import { couponsQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { requireRole } from "@/backend/auth/session";
 
 export const metadata: Metadata = { title: "MarketHub Admin | Coupons" };
 

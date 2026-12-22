@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import WishlistPage from "@/app/wishlist/WishlistPage";
-import { getProductsByIds } from "@/lib/catalog";
-import { wishlistQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { getCurrentUser } from "@/lib/session";
-import { getWishlistIds } from "@/lib/wishlist";
+import WishlistPage from "@/frontend/pages/WishlistPage";
+import { getProductsByIds } from "@/backend/services/catalog";
+import { wishlistQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { getCurrentUser } from "@/backend/auth/session";
+import { getWishlistIds } from "@/backend/services/wishlist";
 
 export const metadata: Metadata = { title: "MarketHub | Wishlist" };
 

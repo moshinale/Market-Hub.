@@ -1,4 +1,4 @@
-import EmailFlows from "@/app/components/EmailFlows";
+import EmailFlows from "@/frontend/pages/EmailFlows";
 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
   const { token } = await searchParams;

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/session";
+import { requireRole } from "@/backend/auth/session";
 
 // Customers shop at /shop. This address stays for old links and role redirects.
 export default async function CustomerDashboard() {

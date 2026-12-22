@@ -1,10 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import OrderTracking from "@/app/components/OrderTracking";
-import { getTrackedOrder } from "@/lib/order-history";
-import { orderQuery } from "@/lib/queries";
-import { isTeamRole } from "@/lib/roles";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { getCurrentUser } from "@/lib/session";
+import OrderTracking from "@/frontend/pages/OrderTracking";
+import { getTrackedOrder } from "@/backend/services/order-history";
+import { orderQuery } from "@/frontend/data/queries";
+import { isTeamRole } from "@/shared/roles";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { getCurrentUser } from "@/backend/auth/session";
 
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const { id: idText } = await params;

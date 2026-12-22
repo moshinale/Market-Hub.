@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PATCH as updateOrderStatus } from "@/app/api/staff/orders/route";
-import { POST as cancelOwnOrder } from "@/app/api/orders/[id]/cancel/route";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { PATCH as updateOrderStatus } from "@/backend/api/staff/orders/route";
+import { POST as cancelOwnOrder } from "@/backend/api/orders/[id]/cancel/route";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 const fetchMock = vi.fn();
 const setStatus = (orderId: number, status: string) =>

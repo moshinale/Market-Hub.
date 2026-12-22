@@ -1,7 +1,1 @@
-import { getCurrentUser } from "@/lib/session";
-
-export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return Response.json({ error: "Not signed in." }, { status: 401 });
-  return Response.json({ user });
-}
+export { GET } from "@/backend/api/auth/me/route";

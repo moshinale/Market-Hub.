@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { GET as listProducts } from "@/app/api/products/route";
-import { parseCatalogFilters, searchCatalog } from "@/lib/catalog";
-import { prisma } from "@/lib/prisma";
+import { GET as listProducts } from "@/backend/api/products/route";
+import { parseCatalogFilters, searchCatalog } from "@/backend/services/catalog";
+import { prisma } from "@/backend/database/prisma";
 import { createProduct, jsonRequest } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 const search = async (params: Record<string, string>) => (await searchCatalog(parseCatalogFilters(params))).products.map((product) => product.title);
 

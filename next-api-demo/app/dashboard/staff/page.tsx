@@ -1,8 +1,8 @@
-import TaskManager from "@/app/components/TaskManager";
-import { tasksQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { requireRole } from "@/lib/session";
-import { getTasks } from "@/lib/tasks";
+import TaskManager from "@/frontend/pages/TaskManager";
+import { tasksQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { requireRole } from "@/backend/auth/session";
+import { getTasks } from "@/backend/services/tasks";
 
 export default async function StaffDashboard() {
   const user = await requireRole("staff");

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { PATCH as changeRole } from "@/app/api/admin/users/[id]/route";
-import { getSalesAnalytics, parseAnalyticsRange } from "@/lib/analytics";
-import { findCustomers, getCustomer } from "@/lib/customers";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { PATCH as changeRole } from "@/backend/api/admin/users/[id]/route";
+import { getSalesAnalytics, parseAnalyticsRange } from "@/backend/services/analytics";
+import { findCustomers, getCustomer } from "@/backend/services/customers";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 const now = new Date("2026-06-15T12:00:00Z");
 const day = (date: string) => new Date(`${date}T10:00:00Z`);

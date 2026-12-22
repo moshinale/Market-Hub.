@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { GET as listTeam, POST as inviteMember } from "@/app/api/admin/users/route";
-import { GET as readOrder } from "@/app/api/orders/[id]/route";
+import { GET as listTeam, POST as inviteMember } from "@/backend/api/admin/users/route";
+import { GET as readOrder } from "@/backend/api/orders/[id]/route";
 import OrderPage from "@/app/orders/[id]/page";
 import CustomerDashboard from "@/app/dashboard/customer/page";
 import ShopPage from "@/app/shop/page";
-import { getSafePath } from "@/lib/safe-path";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser, requireRole } from "@/lib/session";
+import { getSafePath } from "@/shared/safe-path";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser, requireRole } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }),
   notFound: vi.fn(() => { throw new Error("not-found"); }),

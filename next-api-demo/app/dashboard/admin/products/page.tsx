@@ -1,8 +1,8 @@
-import AdminProducts from "@/app/components/AdminProducts";
-import { getAdminProducts } from "@/lib/products";
-import { adminProductsQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { requireRole } from "@/lib/session";
+import AdminProducts from "@/frontend/pages/AdminProducts";
+import { getAdminProducts } from "@/backend/services/products";
+import { adminProductsQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { requireRole } from "@/backend/auth/session";
 
 export default async function AdminProductsPage() {
   await requireRole("admin");

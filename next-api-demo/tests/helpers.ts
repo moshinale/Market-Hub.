@@ -1,5 +1,5 @@
-import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/backend/generated/prisma/client";
+import { prisma } from "@/backend/database/prisma";
 
 let counter = 0;
 

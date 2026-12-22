@@ -1,8 +1,8 @@
-import AdminTeam from "@/app/components/AdminTeam";
-import { teamQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { requireRole } from "@/lib/session";
-import { getTeamMembers } from "@/lib/team";
+import AdminTeam from "@/frontend/pages/AdminTeam";
+import { teamQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { requireRole } from "@/backend/auth/session";
+import { getTeamMembers } from "@/backend/services/team";
 
 export default async function AdminTeamPage() {
   const admin = await requireRole("admin");

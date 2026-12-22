@@ -1,4 +1,4 @@
-import EmailFlows from "@/app/components/EmailFlows";
+import EmailFlows from "@/frontend/pages/EmailFlows";
 
 export default function VerifyEmailPage() {
   return <EmailFlows mode="verify" />;

@@ -49,4 +49,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-/generated/prisma
+# Database client, made by npm run db:generate
+/backend/generated/

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import AdminCustomers from "@/app/components/AdminCustomers";
-import { parseCustomerFilters } from "@/lib/customer-filters";
-import { findCustomers } from "@/lib/customers";
-import { customersQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { requireRole } from "@/lib/session";
+import AdminCustomers from "@/frontend/pages/AdminCustomers";
+import { parseCustomerFilters } from "@/shared/customer-filters";
+import { findCustomers } from "@/backend/services/customers";
+import { customersQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { requireRole } from "@/backend/auth/session";
 
 export const metadata: Metadata = { title: "MarketHub Admin | Customers" };
 

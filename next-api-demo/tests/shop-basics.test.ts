@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PATCH as editAddress } from "@/app/api/account/addresses/[id]/route";
-import { POST as addAddress } from "@/app/api/account/addresses/route";
-import { getBiggestDiscount } from "@/lib/catalog";
-import { emailActionMarkup } from "@/lib/email";
-import { prisma } from "@/lib/prisma";
-import { importSampleCatalogIfEmpty } from "@/lib/sample-catalog";
-import { getCurrentUser } from "@/lib/session";
+import { PATCH as editAddress } from "@/backend/api/account/addresses/[id]/route";
+import { POST as addAddress } from "@/backend/api/account/addresses/route";
+import { getBiggestDiscount } from "@/backend/services/catalog";
+import { emailActionMarkup } from "@/backend/services/email";
+import { prisma } from "@/backend/database/prisma";
+import { importSampleCatalogIfEmpty } from "@/backend/services/sample-catalog";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sample products", () => {

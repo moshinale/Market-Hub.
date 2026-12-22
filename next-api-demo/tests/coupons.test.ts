@@ -1,16 +1,16 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { POST as createCoupon } from "@/app/api/admin/coupons/route";
-import { POST as checkCoupon } from "@/app/api/coupons/check/route";
-import { POST as placeOrder } from "@/app/api/orders/route";
-import { PATCH as editOrder } from "@/app/api/orders/[id]/route";
-import { POST as cancelOwnOrder } from "@/app/api/orders/[id]/cancel/route";
-import { POST as stripeWebhook } from "@/app/api/payments/stripe/webhook/route";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { POST as createCoupon } from "@/backend/api/admin/coupons/route";
+import { POST as checkCoupon } from "@/backend/api/coupons/check/route";
+import { POST as placeOrder } from "@/backend/api/orders/route";
+import { PATCH as editOrder } from "@/backend/api/orders/[id]/route";
+import { POST as cancelOwnOrder } from "@/backend/api/orders/[id]/cancel/route";
+import { POST as stripeWebhook } from "@/backend/api/payments/stripe/webhook/route";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
 import { createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 
 const stripeSettings = { STRIPE_SECRET_KEY: "sk_test_placeholder", STRIPE_WEBHOOK_SECRET: "whsec_test", APP_URL: "http://localhost:3000" };
 afterEach(() => {

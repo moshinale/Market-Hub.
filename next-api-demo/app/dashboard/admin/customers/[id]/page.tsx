@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer } from "@/lib/customers";
-import { formatDate } from "@/lib/date-format";
-import { formatPrice } from "@/lib/money";
-import { requireRole } from "@/lib/session";
+import { getCustomer } from "@/backend/services/customers";
+import { formatDate } from "@/shared/date-format";
+import { formatPrice } from "@/shared/money";
+import { requireRole } from "@/backend/auth/session";
 
 export const metadata: Metadata = { title: "MarketHub Admin | Customer" };
 

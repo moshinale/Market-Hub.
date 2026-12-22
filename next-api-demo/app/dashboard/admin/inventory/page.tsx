@@ -1,8 +1,8 @@
-import AdminInventory from "@/app/components/AdminInventory";
-import { getAdminProducts } from "@/lib/products";
-import { adminProductsQuery } from "@/lib/queries";
-import { createServerCache, WithServerCache } from "@/lib/server-cache";
-import { requireRole } from "@/lib/session";
+import AdminInventory from "@/frontend/pages/AdminInventory";
+import { getAdminProducts } from "@/backend/services/products";
+import { adminProductsQuery } from "@/frontend/data/queries";
+import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
+import { requireRole } from "@/backend/auth/session";
 
 export default async function AdminInventoryPage({ searchParams }: PageProps<"/dashboard/admin/inventory">) {
   await requireRole("admin");

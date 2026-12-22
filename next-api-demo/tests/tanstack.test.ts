@@ -1,13 +1,13 @@
 import { hydrate, QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { GET as listCoupons } from "@/app/api/admin/coupons/route";
-import { GET as listCustomers } from "@/app/api/admin/customers/route";
-import { GET as listProducts } from "@/app/api/admin/products/route";
-import { GET as listTeam } from "@/app/api/admin/users/route";
-import { GET as readOrder } from "@/app/api/orders/[id]/route";
-import { GET as listStaffOrders } from "@/app/api/staff/orders/route";
-import { GET as listTasks } from "@/app/api/tasks/route";
-import { GET as readWishlist } from "@/app/api/wishlist/route";
+import { GET as listCoupons } from "@/backend/api/admin/coupons/route";
+import { GET as listCustomers } from "@/backend/api/admin/customers/route";
+import { GET as listProducts } from "@/backend/api/admin/products/route";
+import { GET as listTeam } from "@/backend/api/admin/users/route";
+import { GET as readOrder } from "@/backend/api/orders/[id]/route";
+import { GET as listStaffOrders } from "@/backend/api/staff/orders/route";
+import { GET as listTasks } from "@/backend/api/tasks/route";
+import { GET as readWishlist } from "@/backend/api/wishlist/route";
 import CouponsPage from "@/app/dashboard/admin/coupons/page";
 import CustomersPage from "@/app/dashboard/admin/customers/page";
 import AdminOrdersPage from "@/app/dashboard/admin/orders/page";
@@ -16,20 +16,20 @@ import AdminTeamPage from "@/app/dashboard/admin/team/page";
 import OrderPage from "@/app/orders/[id]/page";
 import TasksPage from "@/app/tasks/page";
 import WishlistRoute from "@/app/wishlist/page";
-import { adminProductInputSchema } from "@/lib/admin-product-input";
-import { ApiError } from "@/lib/api-client";
-import { couponInputSchema } from "@/lib/coupon-input";
-import { getCustomerParams, parseCustomerFilters } from "@/lib/customer-filters";
-import { getFieldErrors } from "@/lib/form-errors";
-import { deliverySchema } from "@/lib/order-input";
-import { prisma } from "@/lib/prisma";
-import { adminProductsQuery, couponsQuery, customersQuery, orderQuery, staffOrdersQuery, tasksQuery, teamQuery, wishlistQuery } from "@/lib/queries";
-import { makeQueryClient } from "@/lib/query-client";
-import { WithServerCache } from "@/lib/server-cache";
-import { getCurrentUser, requireRole } from "@/lib/session";
+import { adminProductInputSchema } from "@/shared/admin-product-input";
+import { ApiError } from "@/frontend/data/api-client";
+import { couponInputSchema } from "@/shared/coupon-input";
+import { getCustomerParams, parseCustomerFilters } from "@/shared/customer-filters";
+import { getFieldErrors } from "@/frontend/utils/form-errors";
+import { deliverySchema } from "@/shared/order-input";
+import { prisma } from "@/backend/database/prisma";
+import { adminProductsQuery, couponsQuery, customersQuery, orderQuery, staffOrdersQuery, tasksQuery, teamQuery, wishlistQuery } from "@/frontend/data/queries";
+import { makeQueryClient } from "@/frontend/data/query-client";
+import { WithServerCache } from "@/frontend/data/server-cache";
+import { getCurrentUser, requireRole } from "@/backend/auth/session";
 import { createOrder, createProduct, createUser, jsonRequest, routeParams } from "./helpers";
 
-vi.mock("@/lib/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
+vi.mock("@/backend/auth/session", () => ({ getCurrentUser: vi.fn(), requireRole: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }),
   notFound: vi.fn(() => { throw new Error("not-found"); }),

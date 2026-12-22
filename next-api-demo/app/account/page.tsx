@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import AccountSettings from "@/app/components/AccountSettings";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import AccountSettings from "@/frontend/pages/AccountSettings";
+import { prisma } from "@/backend/database/prisma";
+import { getCurrentUser } from "@/backend/auth/session";
 
 export default async function AccountPage() {
   const user = await getCurrentUser();

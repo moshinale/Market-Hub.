@@ -5,7 +5,7 @@ import Database from "better-sqlite3";
 import { afterAll, beforeEach, vi } from "vitest";
 
 // Every test file gets its own throwaway SQLite file built from the real migrations.
-// DATABASE_URL is replaced before lib/prisma.ts loads, so tests never open dev.db.
+// DATABASE_URL is replaced before backend/database/prisma.ts loads, so tests never open dev.db.
 const directory = mkdtempSync(path.join(tmpdir(), "markethub-test-"));
 const databasePath = path.join(directory, "test.sqlite");
 process.env.DATABASE_URL = `file:${databasePath}`;
@@ -16,7 +16,7 @@ for (const name of ["RESEND_API_KEY", "EMAIL_FROM", "STRIPE_SECRET_KEY", "STRIPE
 }
 
 const database = new Database(databasePath);
-const migrationsDirectory = path.resolve("prisma/migrations");
+const migrationsDirectory = path.resolve("backend/database/migrations");
 const migrations = readdirSync(migrationsDirectory, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
@@ -26,7 +26,7 @@ for (const migration of migrations) {
 }
 database.close();
 
-const { prisma } = await import("@/lib/prisma");
+const { prisma } = await import("@/backend/database/prisma");
 
 beforeEach(async () => {
   vi.clearAllMocks();
