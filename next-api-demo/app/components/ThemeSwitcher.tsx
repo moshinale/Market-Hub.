@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
+import { THEME_STORAGE_KEY } from "@/lib/theme";
 
 type Theme = "basic" | "dark";
-const THEME_STORAGE_KEY = "markethub-theme";
 const THEME_CHANGE_EVENT = "markethub-theme-change";
 let inMemoryTheme: Theme = "basic";
 
@@ -40,8 +40,9 @@ function getServerThemeSnapshot(): Theme {
 export default function ThemeSwitcher() {
   const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getServerThemeSnapshot);
 
-  useEffect(() => {
-    applyTheme(theme);
+  // Read the saved choice again: on the first render "theme" is still the server's default.
+  useLayoutEffect(() => {
+    applyTheme(getThemeSnapshot());
   }, [theme]);
 
   function chooseTheme(nextTheme: Theme) {

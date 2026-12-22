@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/app/components/AuthContext";
+import ThemeSwitcher from "@/app/components/ThemeSwitcher";
 import { useDebounced } from "@/app/components/useDebounced";
 import { formatPrice } from "@/lib/money";
 import { getSalePrice } from "@/lib/order-totals";
@@ -75,6 +76,7 @@ export default function StoreHeader({ user, cartCount, initialSearch = "" }: Sto
         </div>
       </div>
       <Link className="marketHeaderAccountLink" href={isCustomer ? "/account" : user ? `/dashboard/${user.role}` : "/login"}>{isCustomer ? "Account" : user ? "Dashboard" : "Sign in"}</Link>
+      <ThemeSwitcher />
       {(!user || isCustomer) && <Link className="marketCartLink" href="/shop#shopping-cart" aria-label={`Shopping cart with ${cartCount} items`}>
         <span aria-hidden="true">🛒</span><span>Cart</span><b>{cartCount}</b>
       </Link>}

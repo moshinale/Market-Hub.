@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/app/components/AuthContext";
+import ThemeSwitcher from "@/app/components/ThemeSwitcher";
 
 type IconName = "overview" | "products" | "orders" | "store" | "users" | "chart" | "coupon" | "refresh";
 
@@ -95,6 +96,7 @@ export default function AdminShell({ adminName, children }: { adminName: string;
           <div><span className="adminHomeBreadcrumb">Store management</span><span className="adminHomeBreadcrumbSlash">/</span><strong>{pageTitle(pathname)}</strong></div>
           <div className="adminHomeTopbarActions">
             <div className="adminHomeTopbarUser"><span className="adminHomeOnlineDot" />Admin workspace</div>
+            <ThemeSwitcher />
             <button className="adminRefreshButton" type="button" onClick={() => startRefresh(() => router.refresh())} disabled={isRefreshing}>
               <Icon name="refresh" />{isRefreshing ? "Refreshing" : "Refresh data"}
             </button>

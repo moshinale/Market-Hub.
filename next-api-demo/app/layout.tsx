@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/app/components/AuthContext";
 import QueryProvider from "@/app/components/QueryProvider";
 import ThemeSwitcher from "@/app/components/ThemeSwitcher";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +13,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    // The script below may add data-theme before React starts, so React must not warn about it.
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         {/* QueryProvider holds the server data that client components share. */}
         {/* One root provider makes session/auth functions available throughout the client app. */}
