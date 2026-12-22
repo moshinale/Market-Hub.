@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import ProductDetail from "@/frontend/pages/ProductDetail";
-import { prisma } from "@/backend/database/prisma";
 import { getActiveProductById } from "@/backend/services/products";
 import { wishlistQuery } from "@/frontend/data/queries";
-import { getReviews, hasReceivedProduct } from "@/backend/services/reviews";
+import { getOwnReview, getReviews, hasReceivedProduct } from "@/backend/services/reviews";
 import { createServerCache, WithServerCache } from "@/frontend/data/server-cache";
 import { getCurrentUser } from "@/backend/auth/session";
 import { getWishlistIds } from "@/backend/services/wishlist";
@@ -28,7 +27,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
   const [reviews, canReview, ownReview, wishlistIds] = await Promise.all([
     getReviews(product.id),
     customerId ? hasReceivedProduct(customerId, product.id) : false,
-    customerId ? prisma.review.findUnique({ where: { productId_userId: { productId: product.id, userId: customerId } }, select: { id: true, rating: true, comment: true } }) : null,
+    customerId ? getOwnReview(customerId, product.id) : null,
     customerId ? getWishlistIds(customerId) : [],
   ]);
 

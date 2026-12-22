@@ -21,7 +21,7 @@ describe("a password never ends up in the address bar", () => {
     ["sign in", createElement(LoginForm)],
     ["sign up", createElement(SignupPage)],
     ["new password after a reset", createElement(EmailFlows, { mode: "complete-reset", token: "token" })],
-    ["change password", createElement(AccountSettings, { initialUser: customer, initialAddresses: [], initialOrders: [] })],
+    ["change password", createElement(AccountSettings, { user: customer, addresses: [], orders: [] })],
   ])("%s", (_name, page) => {
     const form = getServerHtml(page).match(/<form(?:(?!<\/form>).)*type="password".*?<\/form>/)?.[0] ?? "";
     expect(form).toMatch(/^<form[^>]*method="post"/);

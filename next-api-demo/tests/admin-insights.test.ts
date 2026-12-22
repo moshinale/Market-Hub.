@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PATCH as changeRole } from "@/backend/api/admin/users/[id]/route";
-import { getSalesAnalytics, parseAnalyticsRange } from "@/backend/services/analytics";
+import { getSalesAnalytics } from "@/backend/services/analytics";
+import { parseAnalyticsRange } from "@/shared/analytics-ranges";
 import { findCustomers, getCustomer } from "@/backend/services/customers";
 import { prisma } from "@/backend/database/prisma";
 import { getCurrentUser } from "@/backend/auth/session";

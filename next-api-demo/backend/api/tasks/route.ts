@@ -1,16 +1,10 @@
 import { prisma } from "@/backend/database/prisma";
 import { getCurrentUser } from "@/backend/auth/session";
 import { getTasks } from "@/backend/services/tasks";
+import { taskSchema } from "@/shared/task-input";
 import { z } from "zod";
 
-const createTaskSchema = z.object({
-  title: z.string().trim().min(1, "Task title is required").max(120),
-});
-
-const updateTaskSchema = z.object({
-  id: z.coerce.number().int().positive(),
-  title: z.string().trim().min(1, "Task title is required").max(120),
-});
+const updateTaskSchema = taskSchema.extend({ id: z.coerce.number().int().positive() });
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -24,7 +18,7 @@ export async function POST(request: Request) {
   if (!user) return Response.json({ error: "Sign in to add tasks." }, { status: 401 });
 
   const body = await request.json().catch(() => null);
-  const result = createTaskSchema.safeParse(body);
+  const result = taskSchema.safeParse(body);
 
   if (!result.success) {
     return Response.json(

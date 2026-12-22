@@ -1,13 +1,7 @@
 import bcrypt from "bcryptjs";
-import { z } from "zod";
 import { getCurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/database/prisma";
-
-const profileSchema = z.object({ name: z.string().trim().min(2).max(80) }).strict();
-const passwordSchema = z.object({
-  currentPassword: z.string().min(1).max(72),
-  newPassword: z.string().min(8).max(72),
-}).strict();
+import { passwordChangeSchema, profileSchema } from "@/shared/account-input";
 
 export async function PATCH(request: Request) {
   // APIs verify the signed-in user on the server; client context is only UI state.
@@ -26,7 +20,7 @@ export async function PATCH(request: Request) {
     return Response.json({ user: updated });
   }
 
-  const password = passwordSchema.safeParse(body);
+  const password = passwordChangeSchema.safeParse(body);
   if (!password.success) {
     return Response.json({ error: "Enter a name with 2 to 80 characters, or a new password with 8 to 72 characters." }, { status: 400 });
   }

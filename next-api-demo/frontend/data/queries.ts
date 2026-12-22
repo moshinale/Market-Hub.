@@ -1,21 +1,14 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "@/frontend/data/api-client";
-import type { AdminCoupon } from "@/backend/services/coupons";
+import type { AdminCoupon, CustomerPage, StaffOrder, TaskSummary, TeamMember, TrackedOrder } from "@/shared/types/api";
 import { getCustomerParams } from "@/shared/customer-filters";
 import type { CustomerFilters } from "@/shared/customer-filters";
-import type { CustomerPage } from "@/backend/services/customers";
 import { loadCustomerCart, loadGuestCart } from "@/frontend/data/guest-cart";
-import type { getTrackedOrder } from "@/backend/services/order-history";
 import { loadSavedCoupon } from "@/frontend/data/saved-coupon";
-import type { StaffOrder } from "@/backend/services/staff-orders";
-import type { TaskSummary } from "@/backend/services/tasks";
-import type { TeamMember } from "@/backend/services/team";
 import type { Product } from "@/shared/types/product";
 
 // Each query has one name (its key) and one way to load it. Server pages fill the same keys
 // with data from the database, so the browser starts with it instead of loading it again.
-export type TrackedOrder = NonNullable<Awaited<ReturnType<typeof getTrackedOrder>>>;
-
 // null is a guest. The customer's ID is in the key, so two accounts never share a cart.
 export const cartQuery = (customerId: number | null) => queryOptions({
   queryKey: ["cart", customerId ?? "guest"],

@@ -1,22 +1,13 @@
 import "server-only";
 
 import { prisma } from "@/backend/database/prisma";
-
-export const analyticsRanges = [
-  { key: "7d", label: "Last 7 days", days: 7 },
-  { key: "30d", label: "Last 30 days", days: 30 },
-  { key: "90d", label: "Last 90 days", days: 90 },
-  { key: "12m", label: "Last 12 months", days: 365 },
-] as const;
-export type AnalyticsRange = (typeof analyticsRanges)[number]["key"];
+import { analyticsRanges } from "@/shared/analytics-ranges";
+import type { AnalyticsRange } from "@/shared/analytics-ranges";
+import type { SalesAnalytics } from "@/shared/types/api";
 
 const DAY = 24 * 60 * 60 * 1000;
 const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const round = (value: number) => Math.round(value * 100) / 100;
-
-export function parseAnalyticsRange(value: unknown): AnalyticsRange {
-  return analyticsRanges.find((range) => range.key === value)?.key ?? "30d";
-}
 
 // All dates are UTC so the numbers do not depend on the server's time zone.
 function getPeriod(range: AnalyticsRange, now: Date) {
@@ -49,7 +40,7 @@ function summarize(orders: SalesOrder[]) {
   return { revenue, paidOrders: sales.length, averageOrder: sales.length ? round(revenue / sales.length) : 0 };
 }
 
-export async function getSalesAnalytics(range: AnalyticsRange, now = new Date()) {
+export async function getSalesAnalytics(range: AnalyticsRange, now = new Date()): Promise<SalesAnalytics> {
   const { start, previousStart, buckets, keyLength } = getPeriod(range, now);
   const customersSince = (from: Date, before?: Date) =>
     prisma.user.count({ where: { role: "customer", createdAt: { gte: from, ...(before ? { lt: before } : {}) } } });

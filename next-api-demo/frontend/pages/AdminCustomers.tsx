@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import DataTable, { columnsFor, tableParts } from "@/frontend/components/DataTable";
 import { CUSTOMERS_PER_PAGE, defaultCustomerFilters, getCustomerParams, parseCustomerFilters } from "@/shared/customer-filters";
 import type { CustomerFilters, CustomerSort } from "@/shared/customer-filters";
-import type { CustomerPage } from "@/backend/services/customers";
+import type { CustomerPage } from "@/shared/types/api";
 import { formatDate } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
 import { customersQuery } from "@/frontend/data/queries";

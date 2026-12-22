@@ -14,6 +14,15 @@ export const orderItemsSchema = z.array(z.object({
   quantity: z.coerce.number().int().min(1).max(MAX_ORDER_QUANTITY),
 })).min(1).max(50);
 
+// Changing an order that is not confirmed yet.
+const quantityMessage = `Each quantity must be a whole number between 1 and ${MAX_ORDER_QUANTITY}.`;
+export const orderEditSchema = deliverySchema.extend({
+  items: z.array(z.object({
+    productId: z.number(),
+    quantity: z.number(quantityMessage).int(quantityMessage).min(1, quantityMessage).max(MAX_ORDER_QUANTITY, quantityMessage),
+  })),
+});
+
 export const orderInputSchema = z.object({
   ...deliverySchema.shape,
   paymentMethod: z.enum(["cod", "card", "card_demo"]),

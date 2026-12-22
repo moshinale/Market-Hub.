@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GET as listProducts } from "@/backend/api/products/route";
-import { parseCatalogFilters, searchCatalog } from "@/backend/services/catalog";
+import { searchCatalog } from "@/backend/services/catalog";
+import { parseCatalogFilters } from "@/shared/catalog-filters";
 import { prisma } from "@/backend/database/prisma";
 import { createProduct, jsonRequest } from "./helpers";
 

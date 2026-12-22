@@ -1,9 +1,8 @@
-import { z } from "zod";
 import { createOpaqueToken } from "@/backend/auth/auth-tokens";
 import { emailActionMarkup, getAppUrl, isEmailDeliveryConfigured, sendTransactionalEmail } from "@/backend/services/email";
 import { prisma } from "@/backend/database/prisma";
+import { emailSchema } from "@/shared/account-input";
 
-const emailSchema = z.object({ email: z.string().trim().email().max(254) });
 const genericMessage = "If an account uses that email, password reset instructions will be sent.";
 
 export async function POST(request: Request) {

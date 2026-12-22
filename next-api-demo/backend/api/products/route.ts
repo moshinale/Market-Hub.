@@ -1,4 +1,5 @@
-import { getProductsByIds, parseCatalogFilters, searchCatalog } from "@/backend/services/catalog";
+import { getProductsByIds, searchCatalog } from "@/backend/services/catalog";
+import { parseCatalogFilters } from "@/shared/catalog-filters";
 
 // Public catalog API. Only active products are returned.
 //   /api/products?search=phone&category=smartphones&sort=price-low&page=2

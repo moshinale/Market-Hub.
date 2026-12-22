@@ -1,18 +1,11 @@
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { z } from "zod";
 import { createOpaqueToken } from "@/backend/auth/auth-tokens";
 import { requireAdminApi } from "@/backend/auth/admin-api";
 import { emailActionMarkup, getAppUrl, isEmailDeliveryConfigured, sendTransactionalEmail } from "@/backend/services/email";
 import { prisma } from "@/backend/database/prisma";
+import { inviteSchema } from "@/shared/account-input";
 import { getTeamMembers, teamMemberSelect, toTeamMember } from "@/backend/services/team";
-
-// Only team roles can be invited; customers create their own accounts at /signup.
-const inviteSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  email: z.string().trim().email().max(254),
-  role: z.enum(["admin", "staff"]).default("admin"),
-}).strict();
 
 function isUniqueConstraintError(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";

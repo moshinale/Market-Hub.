@@ -14,16 +14,14 @@ export type AuthUser = {
   role: string;
 };
 
-// These types describe the results shared by login/signup and their pages.
-type AuthResult = { ok: true; user?: AuthUser; verificationUrl?: string; emailSent?: boolean } | { ok: false; error: string };
-type SignupInput = { name: string; email: string; password: string };
+// The sign-in form shows the error, or uses the account to choose the next page.
+type AuthResult = { ok: true; user: AuthUser } | { ok: false; error: string };
 
 // This is the client-side API that any component can access with useAuth().
 type AuthContextValue = {
   user: AuthUser | null;
   status: "loading" | "authenticated" | "unauthenticated";
   login: (email: string, password: string) => Promise<AuthResult>;
-  signup: (input: SignupInput) => Promise<AuthResult>;
   logout: (redirectTo?: string) => Promise<void>;
 };
 
@@ -75,24 +73,6 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
     }
   }, [update, queryClient]);
 
-  const signup = useCallback(async (input: SignupInput): Promise<AuthResult> => {
-    try {
-      // Signup creates the database account; the Credentials provider handles later sign-ins.
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      });
-      const data = await response.json().catch(() => null) as { error?: string; verificationUrl?: string; emailSent?: boolean } | null;
-      if (!response.ok) {
-        return { ok: false, error: data?.error || "Could not create your account." };
-      }
-      return { ok: true, verificationUrl: data?.verificationUrl, emailSent: data?.emailSent };
-    } catch {
-      return { ok: false, error: "Could not reach the server. Check your connection and try again." };
-    }
-  }, []);
-
   const logout = useCallback(async (redirectTo = "/login") => {
     // NextAuth clears its session cookie; then refresh server-rendered pages at the new route.
     await signOut({ redirect: false });
@@ -123,16 +103,15 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
     user,
     status,
     login,
-    signup,
     logout,
-  }), [user, status, login, signup, logout]);
+  }), [user, status, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   return (
-    // useSession() needs NextAuth's provider; the bridge adds our login/signup/logout API.
+    // useSession() needs NextAuth's provider; the bridge adds our login and logout.
     <SessionProvider>
       <AuthContextBridge>{children}</AuthContextBridge>
     </SessionProvider>

@@ -1,11 +1,12 @@
 import "server-only";
 
 import { prisma } from "@/backend/database/prisma";
+import type { StaffOrder } from "@/shared/types/api";
 
 export const staffOrderInclude = { items: true, user: { select: { name: true, email: true } } } as const;
 
 // The order queue, used by the page and by its API.
-export async function getStaffOrders(searchText: string) {
+export async function getStaffOrders(searchText: string): Promise<StaffOrder[]> {
   const search = searchText.trim().slice(0, 254);
   const orderNumber = /^(?:order\s*)?#?\s*(\d+)$/i.exec(search);
   const parsedOrderId = orderNumber ? Number(orderNumber[1]) : NaN;
@@ -32,4 +33,3 @@ export async function getStaffOrders(searchText: string) {
   });
   return orders.map((order) => ({ ...order, createdAt: order.createdAt.toISOString() }));
 }
-export type StaffOrder = Awaited<ReturnType<typeof getStaffOrders>>[number];

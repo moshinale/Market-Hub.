@@ -8,3 +8,4 @@ export const addressFields = {
   city: z.string("Enter a city.").trim().min(2, "Enter a city.").max(100, "Use at most 100 characters for the city."),
   phone: z.string("Enter a phone number.").trim().max(40, "Use at most 40 characters for the phone number."),
 };
+export const addressSchema = z.object(addressFields);

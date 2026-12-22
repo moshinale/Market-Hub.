@@ -1,28 +1,20 @@
 "use client";
 
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import type { FormEvent } from "react";
 import { useAuth } from "@/frontend/components/AuthContext";
-import { useHydrated } from "@/frontend/hooks/useHydrated";
+import { useAppForm, useFormProps } from "@/frontend/components/form";
 import { apiRequest } from "@/frontend/data/api-client";
+import { useHydrated } from "@/frontend/hooks/useHydrated";
+import { getFieldErrors } from "@/frontend/utils/form-errors";
+import { passwordChangeFormSchema, profileSchema } from "@/shared/account-input";
+import { addressSchema } from "@/shared/address-input";
 import { formatDate } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
-
-type AccountUser = { id: number; name: string; email: string; role: string; emailVerified: boolean };
-type Address = {
-  id: number;
-  label: string;
-  recipientName: string;
-  streetAddress: string;
-  city: string;
-  phone: string | null;
-  isDefault: boolean;
-  createdAt: string;
-};
-type AddressDraft = Omit<Address, "id" | "createdAt" | "isDefault"> & { id?: number };
-type OrderSummary = { id: number; status: string; total: number; createdAt: string; trackingCode: string | null };
+import type { AccountDetails } from "@/shared/types/api";
+import type { SavedAddress } from "@/shared/types/store";
 
 type Message = { text: string; isError: boolean } | null;
 
@@ -32,50 +24,115 @@ function FormMessage({ message }: { message: Message }) {
 const success = (text: string): Message => ({ text, isError: false });
 const failure = (text: string): Message => ({ text, isError: true });
 
-const emptyAddress: AddressDraft = { label: "Home", recipientName: "", streetAddress: "", city: "", phone: "" };
+// The answer from the server, shown under the form that was saved.
+const getResult = ({ error, isSuccess }: { error: Error | null; isSuccess: boolean }, text: string) => error ? failure(error.message) : isSuccess ? success(text) : null;
 
-export default function AccountSettings({
-  initialUser,
-  initialAddresses,
-  initialOrders,
-  embedded = false,
-}: {
-  initialUser: AccountUser;
-  initialAddresses: Address[];
-  initialOrders: OrderSummary[];
-  embedded?: boolean;
-}) {
+function ProfileForm({ user }: { user: AccountDetails["user"] }) {
+  const save = useMutation({
+    mutationFn: (body: { name: string }) => apiRequest<{ user: { name: string } }>("/api/account", { method: "PATCH", body }),
+  });
+  const form = useAppForm({
+    defaultValues: { name: user.name },
+    // Check on submit first, then again on every change, so nobody sees errors while still typing.
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ({ value }) => getFieldErrors(profileSchema, value) },
+    onSubmit: async ({ value, formApi }) => {
+      const saved = await save.mutateAsync(value).catch(() => null);
+      if (saved) formApi.setFieldValue("name", saved.user.name);
+    },
+  });
+  const formProps = useFormProps(form);
+
+  return (
+    <form className="accountForm" {...formProps}>
+      <form.AppField name="name">{(field) => <field.TextField label="Full name" autoComplete="name" maxLength={80} />}</form.AppField>
+      <label htmlFor="account-email">Email address</label>
+      <input id="account-email" type="email" value={user.email} readOnly aria-describedby="account-email-hint" />
+      <small id="account-email-hint">This email address is used to sign in.</small>
+      <FormMessage message={getResult(save, "Your name has been updated.")} />
+      <button className="accountPrimaryButton" type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save name"}</button>
+    </form>
+  );
+}
+
+function PasswordForm() {
   const { logout } = useAuth();
   const ready = useHydrated();
-  const [user, setUser] = useState(initialUser);
-  const [addresses, setAddresses] = useState(initialAddresses);
-  const [orders] = useState(initialOrders);
-  const [profileMessage, setProfileMessage] = useState<Message>(null);
-  const [passwordMessage, setPasswordMessage] = useState<Message>(null);
+  const change = useMutation({
+    mutationFn: (body: { currentPassword: string; newPassword: string }) => apiRequest("/api/account", { method: "PATCH", body }),
+  });
+  const form = useAppForm({
+    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ({ value }) => getFieldErrors(passwordChangeFormSchema, value) },
+    onSubmit: async ({ value: { currentPassword, newPassword }, formApi }) => {
+      const changed = await change.mutateAsync({ currentPassword, newPassword }).catch(() => null);
+      if (!changed) return;
+      formApi.reset();
+      await logout("/login?password=updated");
+    },
+  });
+  const formProps = useFormProps(form);
+
+  return (
+    <form className="accountForm" {...formProps}>
+      <form.AppField name="currentPassword">{(field) => <field.TextField label="Current password" type="password" autoComplete="current-password" maxLength={72} />}</form.AppField>
+      <form.AppField name="newPassword">{(field) => <field.TextField label="New password" type="password" autoComplete="new-password" maxLength={72} />}</form.AppField>
+      <form.AppField name="confirmPassword">{(field) => <field.TextField label="Confirm new password" type="password" autoComplete="new-password" maxLength={72} />}</form.AppField>
+      <FormMessage message={getResult(change, "Password updated. Sign in again.")} />
+      <button className="accountSecondaryButton" type="submit" disabled={!ready || change.isPending}>{change.isPending ? "Updating…" : "Update password"}</button>
+    </form>
+  );
+}
+
+type AddressValues = { label: string; recipientName: string; streetAddress: string; city: string; phone: string };
+type AddressFormProps = { address: SavedAddress | null; message: Message; isSaving: boolean; onSave: (values: AddressValues) => Promise<unknown>; onCancel: () => void };
+
+// Adds a new address, or edits the one it is given.
+function AddressForm({ address, message, isSaving, onSave, onCancel }: AddressFormProps) {
+  const form = useAppForm({
+    defaultValues: {
+      label: address?.label ?? "Home",
+      recipientName: address?.recipientName ?? "",
+      streetAddress: address?.streetAddress ?? "",
+      city: address?.city ?? "",
+      phone: address?.phone ?? "",
+    },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ({ value }) => getFieldErrors(addressSchema, value) },
+    onSubmit: async ({ value, formApi }) => {
+      if (await onSave(value)) formApi.reset();
+    },
+  });
+  const formProps = useFormProps(form);
+
+  return (
+    <form className="accountForm addressForm" {...formProps}>
+      <h3>{address ? "Edit address" : "Add a delivery address"}</h3>
+      <div className="addressFormGrid">
+        <form.AppField name="label">{(field) => <field.TextField label="Address label" maxLength={40} placeholder="Home, office…" />}</form.AppField>
+        <form.AppField name="recipientName">{(field) => <field.TextField label="Recipient name" maxLength={100} autoComplete="name" />}</form.AppField>
+        <form.AppField name="streetAddress">{(field) => <field.TextField className="accountWideField" label="Street address" maxLength={240} autoComplete="street-address" />}</form.AppField>
+        <form.AppField name="city">{(field) => <field.TextField label="City" maxLength={100} autoComplete="address-level2" />}</form.AppField>
+        <form.AppField name="phone">{(field) => <field.TextField label="Phone (optional)" type="tel" maxLength={40} autoComplete="tel" />}</form.AppField>
+      </div>
+      <FormMessage message={message} />
+      <div className="accountAddressFormActions"><button className="accountPrimaryButton" type="submit" disabled={isSaving}>{isSaving ? "Saving…" : address ? "Save address" : "Add address"}</button>{address && <button className="accountCancelButton" type="button" onClick={onCancel}>Cancel edit</button>}</div>
+    </form>
+  );
+}
+
+export default function AccountSettings({ user, addresses: savedAddresses, orders, embedded = false }: AccountDetails & { embedded?: boolean }) {
+  const { logout } = useAuth();
+  const [addresses, setAddresses] = useState(savedAddresses);
+  const [editing, setEditing] = useState<SavedAddress | null>(null);
   const [addressMessage, setAddressMessage] = useState<Message>(null);
-  const [addressDraft, setAddressDraft] = useState<AddressDraft>(emptyAddress);
   const [deleteAddressId, setDeleteAddressId] = useState<number | null>(null);
   const dashboardHref = user.role === "admin" ? "/dashboard/admin" : user.role === "staff" ? "/dashboard/staff" : "/shop";
   const dashboardLabel = user.role === "admin" ? "Admin dashboard" : user.role === "staff" ? "Staff dashboard" : "Back to shop";
 
-  const profile = useMutation({
-    mutationFn: () => apiRequest<{ user: Pick<AccountUser, "id" | "name" | "email" | "role"> }>("/api/account", { method: "PATCH", body: { name: user.name } }),
-    onMutate: () => setProfileMessage(null),
-    onError: (error) => setProfileMessage(failure(error.message)),
-    onSuccess: ({ user: saved }) => {
-      setUser((current) => ({ ...current, ...saved }));
-      setProfileMessage(success("Your name has been updated."));
-    },
-  });
-  const password = useMutation({
-    mutationFn: (body: { currentPassword: string; newPassword: string }) => apiRequest<{ message?: string }>("/api/account", { method: "PATCH", body }),
-    onMutate: () => setPasswordMessage(null),
-    onError: (error) => setPasswordMessage(failure(error.message)),
-    onSuccess: ({ message }) => setPasswordMessage(success(message || "Password updated. Sign in again.")),
-  });
-
   const saveAddress = useMutation({
-    mutationFn: ({ id, ...body }: AddressDraft) => apiRequest<{ address: Address }>(id ? `/api/account/addresses/${id}` : "/api/account/addresses", { method: id ? "PATCH" : "POST", body }),
+    mutationFn: ({ id, ...body }: AddressValues & { id?: number }) => apiRequest<{ address: SavedAddress }>(id ? `/api/account/addresses/${id}` : "/api/account/addresses", { method: id ? "PATCH" : "POST", body }),
     onMutate: () => setAddressMessage(null),
     onError: (error) => setAddressMessage(failure(error.message)),
     onSuccess: ({ address: saved }, { id }) => {
@@ -83,7 +140,7 @@ export default function AccountSettings({
         const next = id ? current.map((address) => address.id === id ? saved : address) : [...current, saved];
         return next.map((address) => address.id !== saved.id && saved.isDefault ? { ...address, isDefault: false } : address);
       });
-      setAddressDraft(emptyAddress);
+      setEditing(null);
       setAddressMessage(success(id ? "Address updated." : "Address saved."));
     },
   });
@@ -106,31 +163,11 @@ export default function AccountSettings({
         if (!next.some((address) => address.isDefault) && next[0]) next[0] = { ...next[0], isDefault: true };
         return next;
       });
-      if (addressDraft.id === id) setAddressDraft(emptyAddress);
+      if (editing?.id === id) setEditing(null);
       setDeleteAddressId(null);
       setAddressMessage(success("Saved address removed."));
     },
   });
-
-  function changePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const newPassword = String(data.get("newPassword") ?? "");
-    const confirmPassword = String(data.get("confirmPassword") ?? "");
-    setPasswordMessage(null);
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage(failure("The new passwords do not match."));
-      return;
-    }
-
-    password.mutate({ currentPassword: String(data.get("currentPassword") ?? ""), newPassword }, {
-      onSuccess: () => {
-        form.reset();
-        void logout("/login?password=updated");
-      },
-    });
-  }
 
   return (
     <main className={`accountPage${embedded ? " embeddedAdminAccountPage" : ""}`}>
@@ -158,26 +195,12 @@ export default function AccountSettings({
         <div className="accountGrid">
           <section className="accountPanel">
             <div className="accountPanelHeading"><span className="accountStep">01</span><div><h2>Personal details</h2><p>Your name appears on orders and delivery labels.</p></div></div>
-            <form className="accountForm" onSubmit={(event) => { event.preventDefault(); profile.mutate(); }}>
-              <label htmlFor="account-name">Full name</label>
-              <input id="account-name" autoComplete="name" minLength={2} maxLength={80} required value={user.name} onChange={(event) => setUser((current) => ({ ...current, name: event.target.value }))} />
-              <label htmlFor="account-email">Email address</label>
-              <input id="account-email" type="email" value={user.email} readOnly aria-describedby="account-email-hint" />
-              <small id="account-email-hint">This email address is used to sign in.</small>
-              <FormMessage message={profileMessage} />
-              <button className="accountPrimaryButton" type="submit" disabled={profile.isPending}>{profile.isPending ? "Saving…" : "Save name"}</button>
-            </form>
+            <ProfileForm user={user} />
           </section>
 
           <section className="accountPanel">
             <div className="accountPanelHeading"><span className="accountStep">02</span><div><h2>Change password</h2><p>Confirm your current password before choosing a new one.</p></div></div>
-            <form className="accountForm" method="post" onSubmit={changePassword}>
-              <label htmlFor="current-password">Current password</label><input id="current-password" name="currentPassword" type="password" autoComplete="current-password" maxLength={72} required />
-              <label htmlFor="new-password">New password</label><input id="new-password" name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
-              <label htmlFor="confirm-new-password">Confirm new password</label><input id="confirm-new-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
-              <FormMessage message={passwordMessage} />
-              <button className="accountSecondaryButton" type="submit" disabled={!ready || password.isPending}>{password.isPending ? "Updating…" : "Update password"}</button>
-            </form>
+            <PasswordForm />
           </section>
 
           <section className="accountPanel accountAddressesPanel">
@@ -193,7 +216,7 @@ export default function AccountSettings({
                   ) : (
                     <div className="savedAddressActions">
                       {!address.isDefault && <button type="button" onClick={() => makeDefault.mutate(address.id)} disabled={makeDefault.isPending}>Make default</button>}
-                      <button type="button" onClick={() => setAddressDraft({ id: address.id, label: address.label, recipientName: address.recipientName, streetAddress: address.streetAddress, city: address.city, phone: address.phone ?? "" })}>Edit</button>
+                      <button type="button" onClick={() => setEditing(address)}>Edit</button>
                       <button type="button" onClick={() => setDeleteAddressId(address.id)}>Remove</button>
                     </div>
                   )}
@@ -202,18 +225,9 @@ export default function AccountSettings({
               {addresses.length === 0 && <p className="accountEmpty">No saved addresses yet. Add one below for faster checkout.</p>}
             </div>
 
-            <form className="accountForm addressForm" onSubmit={(event) => { event.preventDefault(); saveAddress.mutate(addressDraft); }}>
-              <h3>{addressDraft.id ? "Edit address" : "Add a delivery address"}</h3>
-              <div className="addressFormGrid">
-                <label>Address label<input required maxLength={40} placeholder="Home, office…" value={addressDraft.label} onChange={(event) => setAddressDraft((current) => ({ ...current, label: event.target.value }))} /></label>
-                <label>Recipient name<input required minLength={2} maxLength={100} autoComplete="name" value={addressDraft.recipientName} onChange={(event) => setAddressDraft((current) => ({ ...current, recipientName: event.target.value }))} /></label>
-                <label className="accountWideField">Street address<input required minLength={5} maxLength={240} autoComplete="street-address" value={addressDraft.streetAddress} onChange={(event) => setAddressDraft((current) => ({ ...current, streetAddress: event.target.value }))} /></label>
-                <label>City<input required minLength={2} maxLength={100} autoComplete="address-level2" value={addressDraft.city} onChange={(event) => setAddressDraft((current) => ({ ...current, city: event.target.value }))} /></label>
-                <label>Phone (optional)<input type="tel" maxLength={40} autoComplete="tel" value={addressDraft.phone ?? ""} onChange={(event) => setAddressDraft((current) => ({ ...current, phone: event.target.value }))} /></label>
-              </div>
-              <FormMessage message={addressMessage} />
-              <div className="accountAddressFormActions"><button className="accountPrimaryButton" type="submit" disabled={saveAddress.isPending}>{saveAddress.isPending ? "Saving…" : addressDraft.id ? "Save address" : "Add address"}</button>{addressDraft.id && <button className="accountCancelButton" type="button" onClick={() => setAddressDraft(emptyAddress)}>Cancel edit</button>}</div>
-            </form>
+            {/* A new key starts a clean form when another address is chosen. */}
+            <AddressForm key={editing?.id ?? "new"} address={editing} message={addressMessage} isSaving={saveAddress.isPending}
+              onSave={(values) => saveAddress.mutateAsync({ id: editing?.id, ...values }).catch(() => null)} onCancel={() => setEditing(null)} />
           </section>
 
           <section className="accountPanel accountOrdersPanel" id="account-orders">

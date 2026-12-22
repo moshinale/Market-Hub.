@@ -46,6 +46,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .taskPanel { width: min(100% - 32px, 760px); }
 
 .taskForm { display: flex; gap: 10px; margin-top: 24px; }
+.taskForm label { flex: 1; min-width: 0; }
 
 .taskList li span { overflow-wrap: anywhere; }
 
@@ -1293,7 +1294,7 @@ body:has(.marketplace, .productPage) .cornerTools { right: auto; left: 18px; }
 .emailActionCard h1 { margin: 0; color: #202d36; font-size: 29px; letter-spacing: -.055em; }
 .emailActionIntro { margin: 9px 0 22px; color: #6d7a83; font-size: 13px; line-height: 1.6; }
 .emailActionForm { display: grid; gap: 10px; }
-.emailActionForm label { margin-top: 4px; color: #43515a; font-size: 12px; font-weight: 750; }
+.emailActionForm label { display: grid; gap: 6px; margin-top: 4px; color: #43515a; font-size: 12px; font-weight: 750; }
 .emailActionForm input { width: 100%; min-height: 45px; padding: 11px 12px; border: 1px solid #dbe1e5; border-radius: 9px; background: #fff; color: #26343d; font: inherit; font-size: 13px; }
 .emailActionForm input:focus-visible { border-color: #c56535; outline: 3px solid #db7c4826; }
 .emailActionMessage { margin: 7px 0; color: #3d694d; font-size: 12px; line-height: 1.5; }
@@ -1966,3 +1967,6 @@ form :is(input, select, textarea)[aria-invalid="true"][aria-invalid] { border-co
 /* Development only: keep the TanStack button above the theme switch instead of under it. */
 .tsqd-parent-container .tsqd-open-btn-container { bottom: 72px; }
 :root[data-theme="dark"] .adminProductForm > label { color: #c3cdd4; }
+
+/* A result message stays in view, also when the button that caused it is far down the page. */
+.adminProductsMessage, .orderPageMessage { position: sticky; z-index: 20; top: 12px; }

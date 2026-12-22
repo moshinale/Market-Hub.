@@ -8,7 +8,7 @@ import { focusFirstError, useAppForm } from "@/frontend/components/form";
 import type { Notice } from "@/frontend/components/ProductForm";
 import { apiRequest } from "@/frontend/data/api-client";
 import { couponInputSchema } from "@/shared/coupon-input";
-import type { AdminCoupon } from "@/backend/services/coupons";
+import type { AdminCoupon } from "@/shared/types/api";
 import { formatDate } from "@/shared/date-format";
 import { getFieldErrors, toNumber, toOptionalNumber } from "@/frontend/utils/form-errors";
 import { formatPrice } from "@/shared/money";

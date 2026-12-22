@@ -14,7 +14,7 @@ import StoreHeader from "@/frontend/components/StoreHeader";
 import { useCart } from "@/frontend/hooks/useCart";
 import { useCoupon } from "@/frontend/hooks/useCoupon";
 import { getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/shared/order-quantity";
-import type { CatalogFilters } from "@/backend/services/catalog";
+import type { CatalogFilters } from "@/shared/catalog-filters";
 import type { Product } from "@/shared/types/product";
 import type { SavedAddress, StoreUser } from "@/shared/types/store";
 

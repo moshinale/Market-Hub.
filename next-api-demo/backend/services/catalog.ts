@@ -4,27 +4,9 @@ import { Prisma } from "@/backend/generated/prisma/client";
 import { prisma } from "@/backend/database/prisma";
 import { toProductView } from "@/backend/services/products";
 import { importSampleCatalogIfEmpty } from "@/backend/services/sample-catalog";
+import type { CatalogFilters } from "@/shared/catalog-filters";
 
 export const CATALOG_PAGE_SIZE = 24;
-export const sortModes = ["featured", "rating", "price-low", "price-high"] as const;
-export type SortMode = (typeof sortModes)[number];
-export type CatalogFilters = { search: string; category: string; sort: SortMode; inStock: boolean; onSale: boolean; page: number };
-
-type RawParams = Record<string, string | string[] | undefined>;
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
-
-export function parseCatalogFilters(params: RawParams): CatalogFilters {
-  const sort = first(params.sort) as SortMode;
-  const page = Number.parseInt(first(params.page), 10);
-  return {
-    search: first(params.search).trim().slice(0, 100),
-    category: first(params.category).trim().slice(0, 80),
-    sort: sortModes.includes(sort) ? sort : "featured",
-    inStock: first(params.inStock) === "1",
-    onSale: first(params.onSale) === "1",
-    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
-  };
-}
 
 // Keep % and _ typed by a customer from acting as SQL wildcards.
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
@@ -88,4 +70,20 @@ export async function getBiggestDiscount() {
 export async function seedDemoCatalog() {
   if (process.env.NODE_ENV !== "development") return;
   await importSampleCatalogIfEmpty();
+}
+
+// What the shop page lists. A broken database shows a message there instead of breaking the whole page.
+export async function loadShopCatalog(filters: CatalogFilters) {
+  try {
+    let categories = await getCategories();
+    if (categories.length === 0) {
+      await seedDemoCatalog();
+      categories = await getCategories();
+    }
+    const [catalog, biggestDiscount] = await Promise.all([searchCatalog(filters), getBiggestDiscount()]);
+    return { catalog, categories, biggestDiscount, error: "" };
+  } catch (error) {
+    console.error("[/shop] Could not load the catalog:", error);
+    return { catalog: { products: [], total: 0, page: 1, pageCount: 1 }, categories: [], biggestDiscount: 0, error: "Products could not be loaded from the shop database." };
+  }
 }

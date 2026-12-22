@@ -1,5 +1,6 @@
 import { prisma } from "@/backend/database/prisma";
 import type { Coupon, Prisma } from "@/backend/generated/prisma/client";
+import type { AdminCoupon } from "@/shared/types/api";
 
 export class CouponError extends Error {}
 
@@ -17,7 +18,7 @@ export function getCouponDiscount(coupon: Pick<Coupon, "code" | "type" | "value"
   return Math.round(Math.min(amount, subtotal) * 100) / 100;
 }
 
-function getCouponStatus(coupon: Coupon, now: Date) {
+function getCouponStatus(coupon: Coupon, now: Date): AdminCoupon["status"] {
   if (!coupon.isActive) return "Off";
   if (coupon.expiresAt && coupon.expiresAt <= now) return "Expired";
   if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) return "Used up";
@@ -25,7 +26,7 @@ function getCouponStatus(coupon: Coupon, now: Date) {
 }
 
 // Every coupon for the admin page, with its status worked out by the server's clock.
-export async function getCoupons() {
+export async function getCoupons(): Promise<AdminCoupon[]> {
   const now = new Date();
   const coupons = await prisma.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }] });
   return coupons.map((coupon) => ({
@@ -36,7 +37,6 @@ export async function getCoupons() {
     status: getCouponStatus(coupon, now),
   }));
 }
-export type AdminCoupon = Awaited<ReturnType<typeof getCoupons>>[number];
 
 // Check a code for one customer without using it up.
 export async function findUsableCoupon(code: string, userId: number, database: CouponDatabase = prisma) {

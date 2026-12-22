@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/backend/database/prisma";
 import type { Prisma } from "@/backend/generated/prisma/client";
+import type { PublicReview } from "@/shared/types/api";
 
 // Show "Sara K." instead of a customer's full name on public pages.
 export function publicName(name: string) {
@@ -15,7 +16,7 @@ export async function hasReceivedProduct(userId: number, productId: number) {
   return Boolean(delivered);
 }
 
-export async function getReviews(productId: number) {
+export async function getReviews(productId: number): Promise<PublicReview[]> {
   const reviews = await prisma.review.findMany({
     where: { productId },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -27,7 +28,11 @@ export async function getReviews(productId: number) {
     reviewerName: publicName(review.user.name), date: review.updatedAt.toISOString(),
   }));
 }
-export type PublicReview = Awaited<ReturnType<typeof getReviews>>[number];
+
+// The review this customer already wrote, so the page can offer to change it.
+export function getOwnReview(userId: number, productId: number) {
+  return prisma.review.findUnique({ where: { productId_userId: { productId, userId } }, select: { id: true, rating: true, comment: true } });
+}
 
 // Save the average on the product so the catalog can sort by it without reading every review.
 export async function refreshProductRating(database: Pick<Prisma.TransactionClient, "review" | "product">, productId: number) {

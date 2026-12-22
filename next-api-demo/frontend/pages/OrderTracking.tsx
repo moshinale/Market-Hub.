@@ -1,20 +1,22 @@
 "use client";
 
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { useAppForm, useFormProps } from "@/frontend/components/form";
 import ResilientProductImage from "@/frontend/components/ResilientProductImage";
 import { apiRequest } from "@/frontend/data/api-client";
 import { formatDate, formatDateTime } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
+import { orderEditSchema } from "@/shared/order-input";
+import { MAX_ORDER_QUANTITY } from "@/shared/order-quantity";
 import { orderQuery } from "@/frontend/data/queries";
-import type { TrackedOrder } from "@/frontend/data/queries";
+import { getFieldErrors, toNumber } from "@/frontend/utils/form-errors";
+import type { TrackedOrder } from "@/shared/types/api";
 
 type Order = TrackedOrder;
-// actor is only sent to staff and admins.
-type StatusEvent = { status: string; createdAt: string; actor?: { name: string } | null };
-type DraftItem = { productId: number; title: string; unitPrice: number; quantity: string };
+type StatusEvent = Order["statusEvents"][number];
 
 const paymentLabel = (method: string) => method === "cod" ? "Cash on delivery" : method === "card" ? "Card payment" : "Card payment · demo";
 function paymentNote(order: Order) {
@@ -47,6 +49,61 @@ export default function OrderTracking({ orderId, staffHomeHref }: { orderId: num
   return order ? <OrderDetails order={order} staffHomeHref={staffHomeHref} /> : <main className="orderPage"><p className="orderPageMessage" role="status">Loading your order…</p></main>;
 }
 
+type OrderEdit = { shippingName: string; shippingAddress: string; shippingCity: string; items: Array<{ productId: number; title: string; quantity: string }> };
+// Quantities are text while someone is typing. The API gets numbers.
+const toPayload = ({ items, ...delivery }: OrderEdit) => ({ ...delivery, items: items.map((item) => ({ productId: item.productId, quantity: toNumber(item.quantity) })) });
+
+// Replaces the item list while a customer changes an order that is not confirmed yet.
+function EditOrderForm({ order, onSaved, onClose }: { order: Order; onSaved: () => Promise<void>; onClose: () => void }) {
+  const save = useMutation({
+    mutationFn: (body: object) => apiRequest(`/api/orders/${order.id}`, { method: "PATCH", body }),
+    onSuccess: onSaved,
+  });
+  const defaultValues: OrderEdit = {
+    shippingName: order.shippingName,
+    shippingAddress: order.shippingAddress,
+    shippingCity: order.shippingCity,
+    items: order.items.map(({ productId, title, quantity }) => ({ productId, title, quantity: String(quantity) })),
+  };
+  const form = useAppForm({
+    defaultValues,
+    // Check on submit first, then again on every change, so nobody sees errors while still typing.
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ({ value }) => getFieldErrors(orderEditSchema, toPayload(value)) },
+    onSubmit: async ({ value }) => {
+      await save.mutateAsync({ ...toPayload(value), paymentMethod: order.paymentMethod }).catch(() => null);
+    },
+  });
+  const formProps = useFormProps(form);
+
+  return (
+    <form className="editOrderForm" {...formProps}>
+      <div className="editShippingGrid">
+        <form.AppField name="shippingName">{(field) => <field.TextField label="Full name" maxLength={100} />}</form.AppField>
+        <form.AppField name="shippingAddress">{(field) => <field.TextField label="Street address" maxLength={240} />}</form.AppField>
+        <form.AppField name="shippingCity">{(field) => <field.TextField label="City" maxLength={100} />}</form.AppField>
+      </div>
+      <p className="editItemsLabel">Items and quantities</p>
+      <form.AppField name="items" mode="array">{(items) => <>
+        <ul className="editItemsList">
+          {items.state.value.map((item, index) => (
+            <li key={item.productId}>
+              <span>{item.title}</span>
+              <form.Field name={`items[${index}].quantity`}>{(field) => (
+                <input aria-label={`Quantity for ${item.title}`} type="number" min={1} max={MAX_ORDER_QUANTITY} step={1} value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} />
+              )}</form.Field>
+              <button type="button" onClick={() => items.removeValue(index)} disabled={items.state.value.length < 2}>Remove</button>
+            </li>
+          ))}
+        </ul>
+        <items.FieldError />
+      </>}</form.AppField>
+      {save.error && <p className="checkoutError" role="alert">{save.error.message}</p>}
+      <div className="editOrderActions"><button type="button" className="cancelEditButton" onClick={onClose}>Keep current order</button><button type="submit" className="saveEditButton" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</button></div>
+    </form>
+  );
+}
+
 function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: string }) {
   const queryClient = useQueryClient();
   const { queryKey } = orderQuery(order.id);
@@ -62,21 +119,12 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
   const cancelTriggerRef = useRef<HTMLButtonElement>(null);
   const keepOrderButtonRef = useRef<HTMLButtonElement>(null);
   const cancelDialogRef = useRef<HTMLElement>(null);
-  const [shippingName, setShippingName] = useState(order.shippingName);
-  const [shippingAddress, setShippingAddress] = useState(order.shippingAddress);
-  const [shippingCity, setShippingCity] = useState(order.shippingCity);
-  const [paymentMethod, setPaymentMethod] = useState(order.paymentMethod);
-  const [items, setItems] = useState<DraftItem[]>([]);
 
-  const save = useMutation({
-    mutationFn: (body: object) => apiRequest(`/api/orders/${order.id}`, { method: "PATCH", body }),
-    onError: (error) => setMessage(error.message),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey });
-      setEditing(false);
-      setMessage("Order changes saved. The total was recalculated.");
-    },
-  });
+  async function showSavedOrder() {
+    await queryClient.invalidateQueries({ queryKey });
+    setEditing(false);
+    setMessage("Order changes saved. The total was recalculated.");
+  }
   const cancel = useMutation({
     mutationFn: () => apiRequest<{ order: Pick<Order, "paymentStatus"> }>(`/api/orders/${order.id}/cancel`, { method: "POST" }),
     onMutate: () => { cancelingRef.current = true; },
@@ -143,35 +191,6 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
     };
   }, [cancelDialogOpen]);
 
-  function startEditing() {
-    setShippingName(order.shippingName);
-    setShippingAddress(order.shippingAddress);
-    setShippingCity(order.shippingCity);
-    setPaymentMethod(order.paymentMethod);
-    setItems(order.items.map((item) => ({
-      productId: item.productId,
-      title: item.title,
-      unitPrice: item.unitPrice,
-      quantity: String(item.quantity),
-    })));
-    setMessage("");
-    setEditing(true);
-  }
-
-  function saveChanges(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage("");
-    const validItems = items.map((item) => ({
-      productId: item.productId,
-      quantity: Number(item.quantity),
-    }));
-    if (validItems.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) {
-      setMessage("Each quantity must be a whole number between 1 and 99.");
-      return;
-    }
-    save.mutate({ shippingName, shippingAddress, shippingCity, paymentMethod, items: validItems });
-  }
-
   function submitCancelOrder() {
     if (cancelingRef.current) return;
     setMessage("");
@@ -233,7 +252,7 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
             </section>
 
             <section className="trackingCard orderItemsCard">
-              <div className="trackingCardHeading"><div><p className="marketEyebrow">{totalItems} ITEM{totalItems === 1 ? "" : "S"}</p><h2>What’s in your order</h2></div>{editable && !editing && <button className="editOrderButton" type="button" onClick={startEditing}>Edit order</button>}</div>
+              <div className="trackingCardHeading"><div><p className="marketEyebrow">{totalItems} ITEM{totalItems === 1 ? "" : "S"}</p><h2>What’s in your order</h2></div>{editable && !editing && <button className="editOrderButton" type="button" onClick={() => { setMessage(""); setEditing(true); }}>Edit order</button>}</div>
               {!editing ? <ul className="trackingItems">
                 {order.items.map((item) => <li key={item.id}>
                   <ResilientProductImage
@@ -245,22 +264,7 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
                   <div><b>{item.title}</b><span>Quantity: {item.quantity}</span></div>
                   <strong>{formatPrice(item.unitPrice * item.quantity)}</strong>
                 </li>)}
-              </ul> : <form className="editOrderForm" onSubmit={saveChanges}>
-                <div className="editShippingGrid">
-                  <label>Full name<input value={shippingName} onChange={(event) => setShippingName(event.target.value)} minLength={2} maxLength={100} required /></label>
-                  <label>Street address<input value={shippingAddress} onChange={(event) => setShippingAddress(event.target.value)} minLength={5} maxLength={240} required /></label>
-                  <label>City<input value={shippingCity} onChange={(event) => setShippingCity(event.target.value)} minLength={2} maxLength={100} required /></label>
-                </div>
-                <fieldset className="paymentChoices editPaymentChoices" disabled><legend>Payment method (cannot be changed here)</legend>
-                  <label><input type="radio" name="editPaymentMethod" value="cod" checked={paymentMethod === "cod"} onChange={() => setPaymentMethod("cod")} /><span><b>Cash on delivery</b></span></label>
-                  <label><input type="radio" name="editPaymentMethod" value="card_demo" checked={paymentMethod === "card_demo"} onChange={() => setPaymentMethod("card_demo")} /><span><b>Card payment · demo</b></span></label>
-                </fieldset>
-                <p className="editItemsLabel">Items and quantities</p>
-                <ul className="editItemsList">
-                  {items.map((item) => <li key={item.productId}><span>{item.title}</span><input aria-label={`Quantity for ${item.title}`} type="number" min={1} max={99} step={1} required value={item.quantity} onChange={(event) => setItems((current) => current.map((line) => line.productId === item.productId ? { ...line, quantity: event.target.value } : line))} /><button type="button" onClick={() => setItems((current) => current.filter((line) => line.productId !== item.productId))} disabled={items.length < 2}>Remove</button></li>)}
-                </ul>
-                <div className="editOrderActions"><button type="button" className="cancelEditButton" onClick={() => setEditing(false)}>Keep current order</button><button type="submit" className="saveEditButton" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</button></div>
-              </form>}
+              </ul> : <EditOrderForm order={order} onSaved={showSavedOrder} onClose={() => setEditing(false)} />}
             </section>
           </div>
 

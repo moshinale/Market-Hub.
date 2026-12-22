@@ -1,0 +1,82 @@
+import type { SavedAddress } from "@/shared/types/store";
+
+// The data the backend gives to the frontend. Both sides use these types, so they cannot drift apart.
+export type TaskSummary = { id: number; title: string };
+
+export type TeamMember = { id: number; name: string; email: string; role: string; createdAt: string; emailVerified: boolean };
+
+export type PublicReview = { id: number; rating: number; comment: string; reviewerName: string; date: string };
+
+export type AdminCoupon = {
+  id: number;
+  code: string;
+  type: string;
+  value: number;
+  minimumSubtotal: number;
+  maxUses: number | null;
+  usedCount: number;
+  isActive: boolean;
+  lastDay: string | null;
+  status: "Active" | "Off" | "Expired" | "Used up";
+};
+
+export type AccountDetails = {
+  user: { id: number; name: string; email: string; role: string; emailVerified: boolean };
+  addresses: SavedAddress[];
+  orders: Array<{ id: number; status: string; total: number; createdAt: string; trackingCode: string | null }>;
+};
+
+export type CustomerPage = {
+  total: number;
+  page: number;
+  pageCount: number;
+  customers: Array<{ id: number; name: string; email: string; createdAt: string; orderCount: number; lastOrderAt: string | null; spent: number }>;
+};
+
+export type CustomerDetails = {
+  id: number;
+  name: string;
+  email: string;
+  createdAt: Date;
+  emailVerifiedAt: Date | null;
+  orderCount: number;
+  spent: number;
+  orders: Array<{ id: number; status: string; paymentStatus: string; total: number; createdAt: Date; itemCount: number }>;
+};
+
+type OrderBasics = {
+  id: number;
+  trackingCode: string | null;
+  status: string;
+  total: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  shippingName: string;
+  shippingAddress: string;
+  shippingCity: string;
+  createdAt: string;
+};
+
+export type StaffOrder = OrderBasics & {
+  user: { name: string; email: string };
+  items: Array<{ id: number; title: string; quantity: number; thumbnail: string }>;
+};
+
+export type TrackedOrder = OrderBasics & {
+  discount: number;
+  couponCode: string | null;
+  items: Array<{ id: number; productId: number; title: string; unitPrice: number; quantity: number; imageCandidates: string[] }>;
+  // actor is only sent to staff and admins.
+  statusEvents: Array<{ status: string; createdAt: string; actor?: { name: string } | null }>;
+};
+
+type SalesSummary = { revenue: number; paidOrders: number; averageOrder: number; newCustomers: number };
+export type SalesAnalytics = {
+  current: SalesSummary;
+  previous: SalesSummary;
+  cashToCollect: number;
+  series: Array<{ key: string; label: string; revenue: number; orders: number }>;
+  topProducts: Array<{ id: number; title: string; units: number; revenue: number }>;
+  categories: Array<{ name: string; revenue: number }>;
+  statuses: Array<{ status: string; count: number }>;
+};

@@ -1,12 +1,7 @@
-import { z } from "zod";
 import { parseId, requireCustomerApi } from "@/backend/auth/customer-api";
 import { prisma } from "@/backend/database/prisma";
 import { hasReceivedProduct, refreshProductRating } from "@/backend/services/reviews";
-
-const reviewSchema = z.object({
-  rating: z.number("Choose a rating from 1 to 5 stars.").int().min(1).max(5),
-  comment: z.string().trim().min(5, "Write at least 5 characters.").max(1000, "Keep the review under 1,000 characters."),
-});
+import { reviewSchema } from "@/shared/review-input";
 
 // Create a review, or replace the customer's earlier review of the same product.
 export async function POST(request: Request, context: RouteContext<"/api/products/[id]/reviews">) {

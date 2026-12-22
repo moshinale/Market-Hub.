@@ -135,7 +135,7 @@ After pulling this version for the first time, run `npm.cmd install` to get the 
 | `npm.cmd run db:backup` | Create a timestamped SQLite backup and prune old generated backups |
 | `npm.cmd run db:make-admin -- you@example.com` | Promote an existing local account to admin |
 
-After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.cmd run db:generate` if Prisma did not regenerate the client. Restart the dev server after changing `.env`.
+After changing `backend/database/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.cmd run db:generate` if Prisma did not regenerate the client. Restart the dev server after changing `.env`.
 
 ## Main routes
 
@@ -196,35 +196,34 @@ After changing `prisma/schema.prisma`, run `npm.cmd run db:migrate`, then `npm.c
 - `GET /api/hello` — health-style example endpoint
 - `GET /api/health` — database-aware hosting health check
 
-Authenticated APIs read sessions through `auth()` and `getCurrentUser`; role and ownership checks happen on the server. Client components share sign-in, sign-up, session state, and sign-out through `AuthProvider` and `useAuth()`. Checkout accepts product IDs and quantities from the browser, then recalculates prices and checks stock on the server. A guest's cart is stored in the browser; a customer's cart, wishlist, reviews, user profiles, addresses, products, orders, payment state, tracking codes, and order-line snapshots are stored in SQLite.
+Authenticated APIs read sessions through `auth()` and `getCurrentUser`; role and ownership checks happen on the server. Client components share sign-in, session state, and sign-out through `AuthProvider` and `useAuth()`. Checkout accepts product IDs and quantities from the browser, then recalculates prices and checks stock on the server. A guest's cart is stored in the browser; a customer's cart, wishlist, reviews, user profiles, addresses, products, orders, payment state, tracking codes, and order-line snapshots are stored in SQLite.
 
 ## Project layout
 
+The code is in three folders, so the screens and the server are kept apart:
+
 ```text
-app/                 Pages, layouts, and API route handlers
-app/components/      Shared client components, including the auth context
+frontend/            Everything that runs in the browser
+  pages/             One screen per page (shop, checkout, account, admin pages)
+  components/        Parts used by several screens (cart, tables, form fields)
+  data/              TanStack Query: what each screen loads from the API, and the cache
+  hooks/             Small helpers such as the cart and the wishlist
+  styles/            The stylesheet
+backend/             Everything that runs on the server
+  api/               The API: one file per address, such as backend/api/orders/route.ts
+  services/          The shop's rules: prices, stock, coupons, orders, emails, payments
+  auth/              Sign-in, sessions, and who may do what
+  database/          Prisma client, schema.prisma, and migrations
+shared/              Used by both sides: Zod rules for forms, prices, dates, and data types
+app/                 Only page addresses. Next.js needs this folder; each file passes
+                     data from backend/ to a screen in frontend/
 auth.ts              NextAuth Credentials provider and session callbacks
-lib/                 Prisma client and server-side authentication helpers
-prisma/schema.prisma Database schema
-prisma/migrations/   SQLite schema migrations
-app/api/orders/      Authenticated checkout and order history
 scripts/             Admin helper, safe SQLite backup, and managed production start
-app/dashboard/admin/products/ Admin-only product and inventory management
-app/api/admin/products/ Admin-only catalog API
-lib/order-checkout.ts Server-side price, minimum quantity, and stock checks
-lib/order-cancellation.ts Shared cancel, refund, and restock flow
-lib/catalog.ts       Product search, filters, sorting, and pages
-lib/queries.ts       Every TanStack Query: its cache name and how to load it
-lib/server-cache.tsx Sends data loaded on the server to the browser's cache
-app/components/DataTable.tsx Shared admin table built on TanStack Table
-app/components/form.tsx Shared form fields built on TanStack Form
-lib/coupons.ts       Coupon rules
-lib/reviews.ts       Verified-buyer reviews and product ratings
-lib/analytics.ts     Sales figures for the admin analytics page
-lib/order-history.ts Record of every order status change
-tests/               Automated tests for orders, access, shop features, and analytics
+tests/               Automated tests for orders, access, forms, shop features, and analytics
 public/              Static assets
 ```
+
+`npm run lint` stops with an error if a file in `frontend/` imports from `backend/` (or the other way round). Code that both sides need goes in `shared/`.
 
 ## Troubleshooting
 

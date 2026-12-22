@@ -4,6 +4,7 @@ import { Prisma } from "@/backend/generated/prisma/client";
 import { escapeLike } from "@/backend/services/catalog";
 import { CUSTOMERS_PER_PAGE as PAGE_SIZE, defaultCustomerFilters } from "@/shared/customer-filters";
 import type { CustomerFilters, CustomerSort } from "@/shared/customer-filters";
+import type { CustomerDetails, CustomerPage } from "@/shared/types/api";
 import { prisma } from "@/backend/database/prisma";
 
 // "Spent" matches the analytics page: paid orders that were not cancelled.
@@ -21,7 +22,7 @@ const sortColumns: Record<CustomerSort, Prisma.Sql> = {
 };
 
 // Sorting happens in the database, so it covers every customer and not only the page on screen.
-export async function findCustomers(filters: Partial<CustomerFilters> = {}) {
+export async function findCustomers(filters: Partial<CustomerFilters> = {}): Promise<CustomerPage> {
   const { search, page: requestedPage, sort, descending } = { ...defaultCustomerFilters, ...filters };
   const text = `%${escapeLike(search)}%`;
   const where = Prisma.sql`u."role" = 'customer'${search ? Prisma.sql` AND (u."name" LIKE ${text} ESCAPE '\\' OR u."email" LIKE ${text} ESCAPE '\\')` : Prisma.empty}`;
@@ -57,9 +58,8 @@ export async function findCustomers(filters: Partial<CustomerFilters> = {}) {
     })),
   };
 }
-export type CustomerPage = Awaited<ReturnType<typeof findCustomers>>;
 
-export async function getCustomer(id: number) {
+export async function getCustomer(id: number): Promise<CustomerDetails | null> {
   const customer = await prisma.user.findFirst({
     where: { id, role: "customer" },
     select: { id: true, name: true, email: true, createdAt: true, emailVerifiedAt: true },
@@ -75,5 +75,5 @@ export async function getCustomer(id: number) {
     prisma.order.count({ where: { userId: id, ...visibleOrder } }),
     prisma.order.aggregate({ where: { userId: id, ...paidOrder }, _sum: { total: true } }),
   ]);
-  return { ...customer, orders, orderCount, spent: payments._sum.total ?? 0 };
+  return { ...customer, orders: orders.map(({ _count, ...order }) => ({ ...order, itemCount: _count.items })), orderCount, spent: payments._sum.total ?? 0 };
 }

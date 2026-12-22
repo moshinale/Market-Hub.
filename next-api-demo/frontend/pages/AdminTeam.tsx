@@ -1,12 +1,15 @@
 "use client";
 
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { FormEvent } from "react";
+import { useAppForm, useFormProps } from "@/frontend/components/form";
 import type { Notice } from "@/frontend/components/ProductForm";
 import { apiRequest } from "@/frontend/data/api-client";
 import { teamQuery } from "@/frontend/data/queries";
-import type { TeamMember } from "@/backend/services/team";
+import { getFieldErrors } from "@/frontend/utils/form-errors";
+import { inviteSchema } from "@/shared/account-input";
+import type { TeamMember } from "@/shared/types/api";
 
 type TeamRole = "admin" | "staff";
 const noMembers: TeamMember[] = [];
@@ -14,9 +17,6 @@ const noMembers: TeamMember[] = [];
 export default function AdminTeam({ currentUserId }: { currentUserId: number }) {
   const queryClient = useQueryClient();
   const { data: members = noMembers, isFetching, refetch } = useQuery(teamQuery);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<TeamRole>("staff");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [setupUrl, setSetupUrl] = useState("");
   const showError = (error: Error) => setNotice({ text: error.message, isError: true });
@@ -40,13 +40,11 @@ export default function AdminTeam({ currentUserId }: { currentUserId: number }) 
   const isChanging = (member: TeamMember) => roleChange.isPending && roleChange.variables.member.id === member.id;
 
   const invite = useMutation({
-    mutationFn: () => apiRequest<{ member: TeamMember; emailSent: boolean; setupUrl?: string }>("/api/admin/users", { method: "POST", body: { name, email, role } }),
+    mutationFn: (body: { name: string; email: string; role: string }) => apiRequest<{ member: TeamMember; emailSent: boolean; setupUrl?: string }>("/api/admin/users", { method: "POST", body }),
     onMutate: () => { setNotice(null); setSetupUrl(""); },
     onError: showError,
     onSuccess: async ({ member, emailSent, setupUrl: link }) => {
       await queryClient.invalidateQueries(teamQuery);
-      setName("");
-      setEmail("");
       setSetupUrl(link ?? "");
       setNotice({
         text: emailSent
@@ -59,16 +57,23 @@ export default function AdminTeam({ currentUserId }: { currentUserId: number }) 
     },
   });
 
+  const form = useAppForm({
+    defaultValues: { name: "", email: "", role: "staff" },
+    // Check on submit first, then again on every change, so nobody sees errors while still typing.
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ({ value }) => getFieldErrors(inviteSchema, value) },
+    onSubmit: async ({ value, formApi }) => {
+      const created = await invite.mutateAsync(value).catch(() => null);
+      if (created) formApi.reset();
+    },
+  });
+  const formProps = useFormProps(form);
+
   function changeRole(member: TeamMember, nextRole: TeamRole | "customer") {
     const question = nextRole === "customer"
       ? `Remove team access for ${member.name}? Their account stays as a customer account.`
       : `Change ${member.name} to ${nextRole === "admin" ? "administrator" : "staff"}?`;
     if (window.confirm(`${question} They will be signed out.`)) roleChange.mutate({ member, nextRole });
-  }
-
-  function inviteMember(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    invite.mutate();
   }
 
   return (
@@ -91,11 +96,13 @@ export default function AdminTeam({ currentUserId }: { currentUserId: number }) 
             <div><p className="adminProductsEyebrow">INVITE A TEAM MEMBER</p><h2>Create team account</h2></div>
           </div>
           <p className="adminTeamSecurityNote">This admin-only form creates an unverified account and sends a one-time setup link. The invitee chooses their own password and verifies their email before they can sign in. Existing accounts are never promoted by this form.</p>
-          <form className="adminProductForm adminTeamForm" onSubmit={inviteMember}>
-            <label htmlFor="new-admin-name">Full name<input id="new-admin-name" autoComplete="name" minLength={2} maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} /></label>
-            <label htmlFor="new-admin-email">Email address<input id="new-admin-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label htmlFor="new-member-role">Role<select id="new-member-role" value={role} onChange={(event) => setRole(event.target.value as TeamRole)}><option value="staff">Staff</option><option value="admin">Administrator</option></select></label>
-            <div className="adminProductFormActions"><button type="submit" disabled={invite.isPending}>{invite.isPending ? "Creating secure invite…" : role === "admin" ? "Create administrator" : "Create staff account"}</button></div>
+          <form className="adminProductForm adminTeamForm" {...formProps}>
+            <form.AppField name="name">{(field) => <field.TextField label="Full name" autoComplete="off" maxLength={80} />}</form.AppField>
+            <form.AppField name="email">{(field) => <field.TextField label="Email address" type="email" autoComplete="off" maxLength={254} />}</form.AppField>
+            <form.AppField name="role">{(field) => <field.SelectField label="Role"><option value="staff">Staff</option><option value="admin">Administrator</option></field.SelectField>}</form.AppField>
+            <form.Subscribe selector={(state) => state.values.role}>{(role) => (
+              <div className="adminProductFormActions"><button type="submit" disabled={invite.isPending}>{invite.isPending ? "Creating secure invite…" : role === "admin" ? "Create administrator" : "Create staff account"}</button></div>
+            )}</form.Subscribe>
           </form>
         </section>
 

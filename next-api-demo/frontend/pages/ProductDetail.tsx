@@ -13,7 +13,7 @@ import { shouldOptimizeProductImage } from "@/frontend/utils/image-optimization"
 import { formatPrice } from "@/shared/money";
 import { canBuyProduct, getMinimumQuantity, MAX_ORDER_QUANTITY } from "@/shared/order-quantity";
 import { getSalePrice } from "@/shared/order-totals";
-import type { PublicReview } from "@/backend/services/reviews";
+import type { PublicReview } from "@/shared/types/api";
 import type { Product } from "@/shared/types/product";
 import type { StoreUser } from "@/shared/types/store";
 

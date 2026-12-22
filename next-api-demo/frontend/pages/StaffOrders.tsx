@@ -10,7 +10,7 @@ import { apiRequest } from "@/frontend/data/api-client";
 import { formatDateTime } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
 import { adminProductsQuery, orderQuery, staffOrdersQuery } from "@/frontend/data/queries";
-import type { StaffOrder } from "@/backend/services/staff-orders";
+import type { StaffOrder } from "@/shared/types/api";
 
 const nextStep: Record<string, { status: string; label: string }> = {
   placed: { status: "confirmed", label: "Confirm order" },
