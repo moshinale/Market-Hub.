@@ -12,5 +12,5 @@ export default async function AccountPage() {
   const [details, addresses] = await Promise.all([getAccountDetails(user), getSavedAddresses(user.id)]);
   cache.setQueryData(accountQuery(user.id).queryKey, details);
   cache.setQueryData(addressesQuery(user.id).queryKey, addresses);
-  return <WithServerCache cache={cache}><AccountSettings userId={user.id} /></WithServerCache>;
+  return <WithServerCache cache={cache}><AccountSettings userId={user.id} embedded={user.role === "customer"} /></WithServerCache>;
 }

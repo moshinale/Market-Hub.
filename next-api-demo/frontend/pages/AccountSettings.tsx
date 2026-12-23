@@ -61,8 +61,8 @@ function ProfileForm({ user }: { user: AccountDetails["user"] }) {
   );
 }
 
-function PasswordForm() {
-  const { logout } = useAuth();
+function PasswordForm({ email }: { email: string }) {
+  const { logout, keepSignedIn } = useAuth();
   const ready = useHydrated();
   const change = useMutation({
     mutationFn: (body: { currentPassword: string; newPassword: string }) => apiRequest("/api/account", { method: "PATCH", body }),
@@ -75,7 +75,8 @@ function PasswordForm() {
       const changed = await change.mutateAsync({ currentPassword, newPassword }).catch(() => null);
       if (!changed) return;
       formApi.reset();
-      await logout("/login?password=updated");
+      // The server signed out every old session. Sign this device in again with the new password, so the customer stays here.
+      if (!(await keepSignedIn(email, newPassword))) await logout("/login?password=updated");
     },
   });
   const formProps = useFormProps(form);
@@ -85,7 +86,7 @@ function PasswordForm() {
       <form.AppField name="currentPassword">{(field) => <field.TextField label="Current password" type="password" autoComplete="current-password" maxLength={72} />}</form.AppField>
       <form.AppField name="newPassword">{(field) => <field.TextField label="New password" type="password" autoComplete="new-password" maxLength={72} />}</form.AppField>
       <form.AppField name="confirmPassword">{(field) => <field.TextField label="Confirm new password" type="password" autoComplete="new-password" maxLength={72} />}</form.AppField>
-      <FormMessage message={getResult(change, "Password updated. Sign in again.")} />
+      <FormMessage message={getResult(change, "Password successfully changed.")} />
       <button className="accountSecondaryButton" type="submit" disabled={!ready || change.isPending}>{change.isPending ? "Updating…" : "Update password"}</button>
     </form>
   );
@@ -200,17 +201,17 @@ export default function AccountSettings({ userId, embedded = false }: { userId: 
         </section>
 
         <div className="accountGrid">
-          <section className="accountPanel">
+          <section className="accountPanel" id="account-details">
             <div className="accountPanelHeading"><span className="accountStep">01</span><div><h2>Personal details</h2><p>Your name appears on orders and delivery labels.</p></div></div>
             <ProfileForm user={user} />
           </section>
 
-          <section className="accountPanel">
+          <section className="accountPanel" id="account-password">
             <div className="accountPanelHeading"><span className="accountStep">02</span><div><h2>Change password</h2><p>Confirm your current password before choosing a new one.</p></div></div>
-            <PasswordForm />
+            <PasswordForm email={user.email} />
           </section>
 
-          <section className="accountPanel accountAddressesPanel">
+          <section className="accountPanel accountAddressesPanel" id="account-addresses">
             <div className="accountPanelHeading"><span className="accountStep">03</span><div><h2>Saved delivery addresses</h2><p>Choose a default address or save more than one delivery location.</p></div></div>
             <div className="savedAddressGrid">
               {addresses.map((address) => (

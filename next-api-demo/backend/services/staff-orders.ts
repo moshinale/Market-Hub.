@@ -33,3 +33,8 @@ export async function getStaffOrders(searchText: string): Promise<StaffOrder[]> 
   });
   return orders.map((order) => ({ ...order, createdAt: order.createdAt.toISOString() }));
 }
+
+// Orders that customers have placed and nobody has confirmed yet. The admin menu shows this number.
+export async function countNewOrders() {
+  return prisma.order.count({ where: { status: "placed" } });
+}

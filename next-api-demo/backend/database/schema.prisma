@@ -58,6 +58,8 @@ model Order {
   shippingAddress String
   shippingCity    String
   createdAt       DateTime    @default(now())
+  // When the customer last opened this order. Updates made by the store after this time show as new.
+  customerSeenAt  DateTime?
   user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   items           OrderItem[]
   statusEvents    OrderStatusEvent[]

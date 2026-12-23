@@ -15,7 +15,7 @@ import type { StoreUser } from "@/shared/types/store";
 
 const noProducts: Product[] = [];
 
-export default function WishlistPage({ user }: { user: StoreUser }) {
+export default function WishlistPage({ user, embedded = false }: { user: StoreUser; embedded?: boolean }) {
   const cart = useCart(user);
   const { productIds } = useWishlist(user);
   // The saved products come from the API. The server page puts the first copy in the cache.
@@ -31,8 +31,8 @@ export default function WishlistPage({ user }: { user: StoreUser }) {
   }
 
   return (
-    <main className="marketplace">
-      <StoreHeader user={user} cartCount={cart.count} />
+    <main className={`marketplace${embedded ? " embeddedMarketplace" : ""}`}>
+      {!embedded && <StoreHeader user={user} cartCount={cart.count} />}
       <div className="marketContainer wishlistContainer">
         <div className="wishlistHeading"><p className="marketEyebrow">SAVED FOR LATER</p><h1>Your wishlist</h1></div>
         {cart.error && <p className="checkoutError" role="alert">{cart.error}</p>}
@@ -47,7 +47,7 @@ export default function WishlistPage({ user }: { user: StoreUser }) {
           </div>
         )}
       </div>
-      <StoreFooter user={user} />
+      {!embedded && <StoreFooter user={user} />}
     </main>
   );
 }

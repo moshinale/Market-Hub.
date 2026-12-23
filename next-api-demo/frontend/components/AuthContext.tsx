@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { saveCoupon } from "@/frontend/data/saved-coupon";
+import { useEndSessionWhenSiteClosed } from "@/frontend/hooks/useEndSessionWhenSiteClosed";
 
 export type AuthUser = {
   id: string;
@@ -23,6 +24,8 @@ type AuthContextValue = {
   status: "loading" | "authenticated" | "unauthenticated";
   login: (email: string, password: string) => Promise<AuthResult>;
   logout: (redirectTo?: string) => Promise<void>;
+  // After a password change the server ends every old session. This signs the current device in again, quietly, and says if it worked.
+  keepSignedIn: (email: string, password: string) => Promise<boolean>;
 };
 
 const loginErrors: Record<string, string> = {
@@ -73,6 +76,16 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
     }
   }, [update, queryClient]);
 
+  const keepSignedIn = useCallback(async (email: string, password: string) => {
+    try {
+      const result = await signIn("credentials", { email: email.trim(), password, redirect: false });
+      if (!result || result.error) return false;
+      return Boolean((await update())?.user);
+    } catch {
+      return false;
+    }
+  }, [update]);
+
   const logout = useCallback(async (redirectTo = "/login") => {
     // NextAuth clears its session cookie; then refresh server-rendered pages at the new route.
     await signOut({ redirect: false });
@@ -81,6 +94,10 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
     router.replace(redirectTo);
     router.refresh();
   }, [router, queryClient]);
+
+  // The sign-in ends when the last tab of the site is closed. The customer stays on the same page.
+  const endOldSession = useCallback(() => { void logout(`${window.location.pathname}${window.location.search}`); }, [logout]);
+  useEndSessionWhenSiteClosed(status, endOldSession);
 
   // Keep a small, predictable user object for components instead of exposing the whole session.
   const sessionId = session?.user.id;
@@ -104,7 +121,8 @@ function AuthContextBridge({ children }: { children: ReactNode }) {
     status,
     login,
     logout,
-  }), [user, status, login, logout]);
+    keepSignedIn,
+  }), [user, status, login, logout, keepSignedIn]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

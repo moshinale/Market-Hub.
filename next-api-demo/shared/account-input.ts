@@ -18,4 +18,7 @@ export const inviteSchema = z.object({ name, email, role: z.enum(["admin", "staf
 const mismatch = { message: "Passwords do not match.", path: ["confirmPassword"] };
 export const signupFormSchema = z.object({ name, email, password: newPassword, confirmPassword: z.string() }).refine((form) => form.password === form.confirmPassword, mismatch);
 export const resetFormSchema = z.object({ password: newPassword, confirmPassword: z.string() }).refine((form) => form.password === form.confirmPassword, mismatch);
-export const passwordChangeFormSchema = passwordChangeSchema.extend({ confirmPassword: z.string() }).refine((form) => form.newPassword === form.confirmPassword, mismatch);
+export const samePasswordMessage = "You entered the same password. Choose a different new password.";
+export const passwordChangeFormSchema = passwordChangeSchema.extend({ confirmPassword: z.string() })
+  .refine((form) => form.newPassword === form.confirmPassword, mismatch)
+  .refine((form) => form.newPassword !== form.currentPassword, { message: samePasswordMessage, path: ["newPassword"] });

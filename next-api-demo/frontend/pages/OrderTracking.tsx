@@ -44,9 +44,9 @@ function eventNote(event: StatusEvent) {
 }
 
 // The page puts the order in the TanStack Query cache before this component is drawn.
-export default function OrderTracking({ orderId, staffHomeHref }: { orderId: number; staffHomeHref?: string }) {
+export default function OrderTracking({ orderId, staffHomeHref, embedded = false }: { orderId: number; staffHomeHref?: string; embedded?: boolean }) {
   const { data: order } = useQuery(orderQuery(orderId));
-  return order ? <OrderDetails order={order} staffHomeHref={staffHomeHref} /> : <main className="orderPage"><p className="orderPageMessage" role="status">Loading your order…</p></main>;
+  return order ? <OrderDetails order={order} staffHomeHref={staffHomeHref} embedded={embedded} /> : <main className="orderPage"><p className="orderPageMessage" role="status">Loading your order…</p></main>;
 }
 
 type OrderEdit = { shippingName: string; shippingAddress: string; shippingCity: string; items: Array<{ productId: number; title: string; quantity: string }> };
@@ -104,13 +104,21 @@ function EditOrderForm({ order, onSaved, onClose }: { order: Order; onSaved: () 
   );
 }
 
-function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: string }) {
+function OrderDetails({ order, staffHomeHref, embedded }: { order: Order; staffHomeHref?: string; embedded: boolean }) {
   const queryClient = useQueryClient();
   const { queryKey } = orderQuery(order.id);
   // staffHomeHref is set only for staff and admins, who get a read-only view of the order.
   const isStaffView = Boolean(staffHomeHref);
   const heading = getHeading(order);
   const homeHref = staffHomeHref ?? "/shop";
+  // Opening the order tells the store the customer has read its news, here and on any other device.
+  const latestEventAt = order.statusEvents.at(-1)?.createdAt;
+  useEffect(() => {
+    if (isStaffView) return;
+    apiRequest("/api/orders/seen", { method: "POST", body: { orderId: order.id } })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["order-updates"] }))
+      .catch(() => undefined);
+  }, [isStaffView, order.id, latestEventAt, queryClient]);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState("");
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
@@ -209,14 +217,14 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
   }
 
   return (
-    <main className="orderPage">
-      <header className="orderHeader">
+    <main className={`orderPage${embedded ? " embeddedOrderPage" : ""}`}>
+      {!embedded && <header className="orderHeader">
         <Link className="marketBrand" href={homeHref}><span>Market</span>Hub</Link>
         <Link href={homeHref}>{isStaffView ? "Back to orders" : "Continue shopping"}</Link>
-      </header>
+      </header>}
       <div className="orderPageContainer">
         <nav className="productBreadcrumb" aria-label="Breadcrumb">
-          <Link href={homeHref}>{isStaffView ? "Customer orders" : "Marketplace"}</Link><span>/</span><span aria-current="page">Order #{order.id}</span>
+          <Link href={embedded ? "/orders" : homeHref}>{isStaffView ? "Customer orders" : embedded ? "My orders" : "Marketplace"}</Link><span>/</span><span aria-current="page">Order #{order.id}</span>
         </nav>
         <section className="orderThankYou">
           <div><span className={`orderCheck${order.status === "cancelled" ? " cancelled" : ""}`} aria-hidden="true">{order.status === "cancelled" ? "×" : "✓"}</span><div>{isStaffView
@@ -275,7 +283,7 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
               <p className="trackingPaymentNote">{paymentNote(order)}</p>
             </section>
             {cancellable && !editing && <button ref={cancelTriggerRef} className="cancelOrderButton" type="button" onClick={() => { cancel.reset(); setCancelDialogOpen(true); }}>Cancel this order</button>}
-            <Link className="backToMarket" href={homeHref}>{isStaffView ? "← Return to order queue" : "← Return to marketplace"}</Link>
+            <Link className="backToMarket" href={embedded ? "/orders" : homeHref}>{isStaffView ? "← Return to order queue" : embedded ? "← Back to my orders" : "← Return to marketplace"}</Link>
           </aside>
         </div>
       </div>
@@ -294,7 +302,7 @@ function OrderDetails({ order, staffHomeHref }: { order: Order; staffHomeHref?: 
           <p className="cancelDialogFootnote">You can close this window and continue tracking your order.</p>
         </section>
       </div>}
-      <footer className="marketFooter"><Link className="marketBrand" href={homeHref}><span>Market</span>Hub</Link><p>Everyday finds, all in one place.</p></footer>
+      {!embedded && <footer className="marketFooter"><Link className="marketBrand" href={homeHref}><span>Market</span>Hub</Link><p>Everyday finds, all in one place.</p></footer>}
     </main>
   );
 }

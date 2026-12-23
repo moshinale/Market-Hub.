@@ -6,10 +6,13 @@ import { GET as readAnalytics } from "@/backend/api/admin/analytics/route";
 import { GET as listCoupons } from "@/backend/api/admin/coupons/route";
 import { GET as listCustomers } from "@/backend/api/admin/customers/route";
 import { GET as readCustomer } from "@/backend/api/admin/customers/[id]/route";
+import { GET as readNotifications } from "@/backend/api/admin/notifications/route";
 import { GET as readOverview } from "@/backend/api/admin/overview/route";
 import { GET as listProducts } from "@/backend/api/admin/products/route";
 import { GET as listTeam } from "@/backend/api/admin/users/route";
 import { GET as listOrders } from "@/backend/api/orders/route";
+import { POST as markOrdersRead } from "@/backend/api/orders/seen/route";
+import { GET as readOrderUpdates } from "@/backend/api/orders/updates/route";
 import { GET as readOrder } from "@/backend/api/orders/[id]/route";
 import { GET as readProduct } from "@/backend/api/products/[id]/route";
 import { GET as readReviews } from "@/backend/api/products/[id]/reviews/route";
@@ -18,7 +21,7 @@ import { GET as listStaffOrders } from "@/backend/api/staff/orders/route";
 import { GET as listTasks } from "@/backend/api/tasks/route";
 import { GET as readWishlist } from "@/backend/api/wishlist/route";
 import { GET as readWishlistProducts } from "@/backend/api/wishlist/products/route";
-import AccountPage from "@/app/account/page";
+import AccountPage from "@/app/(customer)/account/page";
 import CouponsPage from "@/app/dashboard/admin/coupons/page";
 import AdminDashboardPage from "@/app/dashboard/admin/page";
 import AnalyticsPage from "@/app/dashboard/admin/analytics/page";
@@ -27,11 +30,11 @@ import CustomersPage from "@/app/dashboard/admin/customers/page";
 import AdminOrdersPage from "@/app/dashboard/admin/orders/page";
 import AdminProductsPage from "@/app/dashboard/admin/products/page";
 import AdminTeamPage from "@/app/dashboard/admin/team/page";
-import OrderPage from "@/app/orders/[id]/page";
+import OrderPage from "@/app/(customer)/orders/[id]/page";
 import ProductPage from "@/app/products/[id]/page";
 import ShopPage from "@/app/shop/page";
 import TasksPage from "@/app/tasks/page";
-import WishlistRoute from "@/app/wishlist/page";
+import WishlistRoute from "@/app/(customer)/wishlist/page";
 import { adminProductInputSchema } from "@/shared/admin-product-input";
 import { ApiError } from "@/frontend/data/api-client";
 import { couponInputSchema } from "@/shared/coupon-input";
@@ -41,7 +44,7 @@ import { getFieldErrors } from "@/frontend/utils/form-errors";
 import { deliverySchema } from "@/shared/order-input";
 import { prisma } from "@/backend/database/prisma";
 import {
-  accountQuery, addressesQuery, adminProductsQuery, analyticsQuery, couponsQuery, customerQuery, customersQuery, orderQuery, overviewQuery,
+  accountQuery, addressesQuery, adminProductsQuery, analyticsQuery, couponsQuery, customerQuery, customersQuery, notificationsQuery, orderQuery, overviewQuery,
   productQuery, recentOrdersQuery, reviewsQuery, shopQuery, staffOrdersQuery, tasksQuery, teamQuery, wishlistProductsQuery, wishlistQuery,
 } from "@/frontend/data/queries";
 import { makeQueryClient } from "@/frontend/data/query-client";
@@ -275,5 +278,90 @@ describe("retries", () => {
   const retry = makeQueryClient().getDefaultOptions().queries?.retry as (failures: number, error: Error) => boolean;
   it.each([[404, 0, false], [401, 0, false], [500, 0, true], [500, 2, false], [0, 0, true]])("status %i after %i retries: %s", (status, failures, expected) => {
     expect(retry(failures, new ApiError("Failed", status))).toBe(expected);
+  });
+});
+
+describe("the red number on the admin menu", () => {
+  it("counts the orders nobody has confirmed yet, and nothing else", async () => {
+    const customer = await createUser();
+    const product = await createProduct({ stock: 50 });
+    await createOrder({ userId: customer.id, productId: product.id, status: "placed" });
+    await createOrder({ userId: customer.id, productId: product.id, status: "placed" });
+    await createOrder({ userId: customer.id, productId: product.id, status: "confirmed" });
+    await createOrder({ userId: customer.id, productId: product.id, status: "awaiting_payment", paymentMethod: "card" });
+    await signInAs("admin");
+    expect(await (await readNotifications()).json()).toEqual({ newOrders: 2 });
+
+    // Confirming an order takes it off the number.
+    const waiting = await prisma.order.findFirstOrThrow({ where: { status: "placed" } });
+    await prisma.order.update({ where: { id: waiting.id }, data: { status: "confirmed" } });
+    expect(await (await readNotifications()).json()).toEqual({ newOrders: 1 });
+    expect(notificationsQuery.queryKey).toEqual(["admin-notifications"]);
+  });
+
+  it.each(["staff", "customer"] as const)("is hidden from a %s", async (role) => {
+    await signInAs(role);
+    expect((await readNotifications()).status).toBe(403);
+  });
+
+  it("asks guests to sign in", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    expect((await readNotifications()).status).toBe(401);
+  });
+});
+
+describe("order news for customers", () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+
+  it("shows what the store did, and nothing the customer did themselves", async () => {
+    const staff = await createUser("staff");
+    const customer = await signInAs("customer");
+    const product = await createProduct({ stock: 50 });
+    const shipped = await createOrder({ userId: customer.id, productId: product.id, status: "shipped", createdAt: minutesAgo(30) });
+    const own = await createOrder({ userId: customer.id, productId: product.id, status: "placed", createdAt: minutesAgo(30) });
+    await prisma.orderStatusEvent.create({ data: { orderId: shipped.id, status: "shipped", actorId: staff.id, createdAt: minutesAgo(5) } });
+    await prisma.orderStatusEvent.create({ data: { orderId: own.id, status: "placed", actorId: customer.id, createdAt: minutesAgo(5) } });
+
+    const { updates } = await (await readOrderUpdates()).json();
+    expect(updates).toEqual([{ orderId: shipped.id, status: "shipped", at: expect.any(String) }]);
+  });
+
+  it("counts an order once, with its latest news, and stops after the customer opens it", async () => {
+    const staff = await createUser("staff");
+    const customer = await signInAs("customer");
+    const product = await createProduct({ stock: 50 });
+    const order = await createOrder({ userId: customer.id, productId: product.id, status: "confirmed", createdAt: minutesAgo(30) });
+    await prisma.orderStatusEvent.create({ data: { orderId: order.id, status: "confirmed", actorId: staff.id, createdAt: minutesAgo(5) } });
+    await prisma.orderStatusEvent.create({ data: { orderId: order.id, status: "processing", actorId: staff.id, createdAt: minutesAgo(2) } });
+    const unread = async () => (await (await readOrderUpdates()).json()).updates;
+    expect(await unread()).toEqual([{ orderId: order.id, status: "processing", at: expect.any(String) }]);
+
+    expect(await (await markOrdersRead(jsonRequest("/api/orders/seen", "POST", { orderId: order.id }))).json()).toEqual({ marked: 1 });
+    expect(await unread()).toEqual([]);
+    // Later news shows up again.
+    await prisma.orderStatusEvent.create({ data: { orderId: order.id, status: "shipped", actorId: staff.id, createdAt: new Date(Date.now() + 500) } });
+    expect(await unread()).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(await (await markOrdersRead(jsonRequest("/api/orders/seen", "POST", {}))).json()).toEqual({ marked: 1 });
+    expect(await unread()).toEqual([]);
+  });
+
+  it("never marks somebody else's order as read", async () => {
+    const staff = await createUser("staff");
+    const owner = await createUser("customer");
+    const product = await createProduct({ stock: 50 });
+    const order = await createOrder({ userId: owner.id, productId: product.id, status: "shipped", createdAt: minutesAgo(30) });
+    await prisma.orderStatusEvent.create({ data: { orderId: order.id, status: "shipped", actorId: staff.id, createdAt: minutesAgo(5) } });
+    await signInAs("customer");
+    expect(await (await markOrdersRead(jsonRequest("/api/orders/seen", "POST", { orderId: order.id }))).json()).toEqual({ marked: 0 });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).customerSeenAt).toBeNull();
+  });
+
+  it("asks guests to sign in and gives staff nothing", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+    expect((await readOrderUpdates()).status).toBe(401);
+    expect((await markOrdersRead(jsonRequest("/api/orders/seen", "POST", {}))).status).toBe(401);
+    await signInAs("staff");
+    expect(await (await readOrderUpdates()).json()).toEqual({ updates: [] });
   });
 });

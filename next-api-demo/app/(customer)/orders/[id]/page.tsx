@@ -19,5 +19,5 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   if (!order) notFound();
   const cache = createServerCache();
   cache.setQueryData(orderQuery(id).queryKey, order);
-  return <WithServerCache cache={cache}><OrderTracking orderId={id} staffHomeHref={isTeamRole(user.role) ? `/dashboard/${user.role}/orders` : undefined} /></WithServerCache>;
+  return <WithServerCache cache={cache}><OrderTracking orderId={id} staffHomeHref={isTeamRole(user.role) ? `/dashboard/${user.role}/orders` : undefined} embedded={user.role === "customer"} /></WithServerCache>;
 }

@@ -19,7 +19,7 @@ export default async function Wishlist() {
   cache.setQueryData(wishlistProductsQuery(user.id).queryKey, await getProductsByIds(productIds));
   return (
     <WithServerCache cache={cache}>
-      <WishlistPage user={{ id: user.id, name: user.name, role: user.role }} />
+      <WishlistPage user={{ id: user.id, name: user.name, role: user.role }} embedded />
     </WithServerCache>
   );
 }

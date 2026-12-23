@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { getCurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/database/prisma";
 import { getAccountDetails } from "@/backend/services/account";
-import { passwordChangeSchema, profileSchema } from "@/shared/account-input";
+import { passwordChangeSchema, profileSchema, samePasswordMessage } from "@/shared/account-input";
 
 // The signed-in person's profile and latest orders.
 export async function GET() {
@@ -38,8 +38,13 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "Your current password is incorrect." }, { status: 400 });
   }
 
+  // Only said after the current password is right, so this cannot be used to guess it.
+  if (password.data.newPassword === password.data.currentPassword) {
+    return Response.json({ error: samePasswordMessage }, { status: 400 });
+  }
+
   const passwordHash = await bcrypt.hash(password.data.newPassword, 12);
   // Incrementing this version makes every older JWT fail the server session check.
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash, sessionVersion: { increment: 1 } } });
-  return Response.json({ message: "Password updated. Sign in again with your new password." });
+  return Response.json({ message: "Password successfully changed." });
 }

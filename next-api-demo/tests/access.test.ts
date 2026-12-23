@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GET as listTeam, POST as inviteMember } from "@/backend/api/admin/users/route";
 import { GET as readOrder } from "@/backend/api/orders/[id]/route";
-import OrderPage from "@/app/orders/[id]/page";
+import OrderPage from "@/app/(customer)/orders/[id]/page";
 import CustomerDashboard from "@/app/dashboard/customer/page";
 import ShopPage from "@/app/shop/page";
 import { shopQuery } from "@/frontend/data/queries";

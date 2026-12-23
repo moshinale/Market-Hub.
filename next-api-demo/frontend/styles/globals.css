@@ -1611,6 +1611,7 @@ body:has(.marketplace, .productPage) .cornerTools { right: auto; left: 18px; }
 .adminHomeNavLabel { margin: 0; padding: 0 10px 4px; color: #82949e; font-size: 9px; font-weight: 800; letter-spacing: .15em; }
 .adminHomeNav { display: grid; gap: 5px; }
 .adminHomeNav a { display: flex; min-height: 43px; align-items: center; gap: 12px; padding: 0 11px; border: 1px solid transparent; border-radius: 9px; color: #b8c6cc; font-size: 12px; font-weight: 600; text-decoration: none; transition: background .15s ease, color .15s ease; }
+.adminNavBadge { display: inline-grid; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; place-items: center; border-radius: 999px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px #17303a; }
 .adminHomeNav a:hover { background: #203b47; color: #fff; }
 .adminHomeNav a.selected { border-color: #48606b; background: #243e49; color: #fff; box-shadow: inset 3px 0 #ee874a; }
 .adminIcon { width: 17px; height: 17px; flex: 0 0 auto; }
@@ -1970,3 +1971,126 @@ form :is(input, select, textarea)[aria-invalid="true"][aria-invalid] { border-co
 
 /* A result message stays in view, also when the button that caused it is far down the page. */
 .adminProductsMessage, .orderPageMessage { position: sticky; z-index: 20; top: 12px; }
+
+/* The customer's menu on the left. It shares the admin menu's look, so the two feel like one product. */
+.customerHomePage .adminRefreshButton { text-decoration: none; }
+.customerNoticeCard { display: grid; gap: 4px; margin-top: 12px; padding: 13px 14px; border: 1px solid #5b4430; border-radius: 12px; background: linear-gradient(135deg, #3a2a20, #2c2a2a); color: #ffe7d3; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.customerNoticeCard:hover { border-color: #ee874a; transform: translateY(-1px); }
+.customerNoticeCard strong { font-size: 12px; }
+.customerNoticeCard span { color: #f3b78d; font-size: 10px; font-weight: 700; }
+
+/* Customer pages inside the menu: no second header or footer, and the page fills the space beside the menu. */
+.embeddedMarketplace, .embeddedOrderPage { min-height: calc(100vh - 66px); background: transparent; }
+.embeddedMarketplace .marketContainer { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 30px 0 60px; }
+.embeddedOrderPage .orderPageContainer { padding-top: 28px; }
+
+.myOrdersPage { width: min(980px, calc(100% - 48px)); margin: 0 auto; padding: 32px 0 64px; }
+.myOrdersIntro { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.myOrdersIntro h1 { margin: 6px 0 4px; font-size: 30px; letter-spacing: -.03em; }
+.myOrdersIntro p:last-child { margin: 0; color: #6b7882; font-size: 13px; }
+.myOrdersShopLink { padding: 10px 16px; border-radius: 10px; background: #c65d25; color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.myOrdersShopLink:hover { background: #ad4e1d; }
+.myOrdersNews { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding: 13px 16px; border: 1px solid #f0c9ad; border-radius: 12px; background: #fff6ee; color: #7a431b; font-size: 12px; }
+.myOrdersNews p { margin: 0; }
+.myOrdersNews button { margin-left: auto; padding: 7px 12px; border: 1px solid #e3b79c; border-radius: 8px; background: #fff; color: #a94e20; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.myOrdersNews button:disabled { cursor: wait; opacity: .6; }
+.myOrdersNewsDot { width: 10px; height: 10px; flex: 0 0 auto; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 4px #e5484d2e; }
+.myOrdersList { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.myOrderCard { display: grid; gap: 10px; padding: 18px 20px; border: 1px solid #e3e8ec; border-radius: 14px; background: #fff; color: #25333c; text-decoration: none; box-shadow: 0 1px 2px #1a2a3410; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.myOrderCard:hover { border-color: #e3b79c; box-shadow: 0 8px 22px #1a2a341a; transform: translateY(-1px); }
+.myOrderCard.hasNews { border-color: #f0b48a; box-shadow: inset 4px 0 #ee874a, 0 1px 2px #1a2a3410; }
+.myOrderTop { display: flex; align-items: center; gap: 16px; }
+.myOrderTop > span:first-child { display: grid; gap: 3px; }
+.myOrderTop b { font-size: 14px; }
+.myOrderTop small { color: #7b8791; font-size: 11px; }
+.myOrderTop strong { margin-left: auto; font-size: 15px; }
+.myOrderItems { margin: 0; color: #66727c; font-size: 12px; line-height: 1.5; }
+.myOrderNews { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 9px; background: #fff3e8; color: #7a431b; font-size: 12px; font-weight: 600; }
+.myOrderNews small { color: #a2765a; font-size: 10px; font-weight: 400; }
+.myOrderNewBadge { padding: 2px 8px; border-radius: 99px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.myOrderTrack { color: #b75b24; font-size: 12px; font-weight: 700; }
+.myOrderCard:hover .myOrderTrack { text-decoration: underline; }
+:root[data-theme="dark"] .myOrderCard { border-color: var(--theme-border); background: var(--theme-surface); color: var(--theme-text); }
+:root[data-theme="dark"] .myOrderCard.hasNews { border-color: #8a5a3a; }
+:root[data-theme="dark"] .myOrderItems, :root[data-theme="dark"] .myOrderTop small, :root[data-theme="dark"] .myOrdersIntro p:last-child { color: var(--theme-muted); }
+:root[data-theme="dark"] .myOrderNews, :root[data-theme="dark"] .myOrdersNews { border-color: #5b4430; background: #2c2420; color: #ffd9bd; }
+:root[data-theme="dark"] .myOrdersNews button { border-color: #5b4430; background: var(--theme-raised); color: #ffbd89; }
+@media (max-width: 640px) {
+  .myOrdersPage { width: calc(100% - 28px); padding-top: 22px; }
+  .myOrdersIntro { align-items: flex-start; flex-direction: column; }
+  .myOrderTop { flex-wrap: wrap; }
+  .myOrderTop strong { margin-left: 0; }
+  .myOrdersNews { flex-wrap: wrap; }
+  .myOrdersNews button { margin-left: 0; }
+  .embeddedMarketplace, .embeddedOrderPage { min-height: calc(100vh - 55px); }
+}
+
+/* The customer's menu on the left. It reuses the admin menu and adds the customer pages. */
+.customerHomePage .adminHomeSidebar { background: linear-gradient(180deg, #142a35 0%, #1a3340 100%); }
+.customerNoticeCard { display: grid; gap: 4px; margin-top: 10px; padding: 13px 14px; border: 1px solid #5b4030; border-radius: 12px; background: linear-gradient(135deg, #3a2a21, #2a2f33); color: #ffd9bf; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.customerNoticeCard:hover { border-color: #ee874a; transform: translateY(-1px); }
+.customerNoticeCard strong { color: #fff; font-size: 12px; }
+.customerNoticeCard span { color: #f3b48b; font-size: 11px; font-weight: 600; }
+.customerPage { width: min(920px, 100%); margin: 0 auto; padding: 34px 38px 60px; }
+.customerPageHeading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.customerPageHeading h1 { margin: 5px 0 0; color: #192230; font-size: 28px; letter-spacing: -.6px; }
+.customerMarkRead { min-height: 36px; padding: 0 15px; border: 1px solid #e0c3b0; border-radius: 9px; background: #fff; color: #a9582e; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.customerMarkRead:hover:not(:disabled) { background: #fff3ea; }
+.customerMarkRead:disabled { opacity: .6; cursor: default; }
+.customerNewsBanner { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 12px 15px; border: 1px solid #f1d2bc; border-radius: 12px; background: #fff6ef; color: #8a4a22; font-size: 13px; font-weight: 600; }
+.customerNewsDot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 4px #e5484d2e; }
+.customerOrderList { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.customerOrderList li { display: block; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.customerOrderCard { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid #e3e8ea; border-radius: 14px; background: #fff; color: #25333c; text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.customerOrderCard:hover { border-color: #e9a679; box-shadow: 0 8px 22px #1a2b3414; transform: translateY(-1px); }
+.customerOrderCard.hasNews { border-color: #f0b48d; box-shadow: inset 4px 0 #ee874a; }
+.customerOrderTop { display: flex; align-items: center; gap: 10px; }
+.customerOrderTop > span:first-child { display: grid; gap: 3px; margin-right: auto; }
+.customerOrderTop b { color: #1f2d36; font-size: 14px; }
+.customerOrderTop small { color: #8a959c; font-size: 11px; }
+.customerNewTag { padding: 3px 9px; border-radius: 99px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.customerOrderItems { margin: 0; color: #66737b; font-size: 12px; line-height: 1.5; }
+.customerOrderNews { margin: 0; padding: 9px 12px; border-radius: 9px; background: #fff3ea; color: #8a4a22; font-size: 12px; font-weight: 700; }
+.customerOrderBottom { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid #eef1f2; }
+.customerOrderBottom strong { color: #1f2d36; font-size: 15px; }
+.customerOrderBottom > span { color: #c2410c; font-size: 12px; font-weight: 700; }
+.customerEmpty { display: grid; justify-items: center; gap: 8px; padding: 54px 20px; border: 1px dashed #d5dcdf; border-radius: 14px; background: #fff; text-align: center; }
+.customerEmpty strong { color: #25333c; font-size: 16px; }
+.customerEmpty p { margin: 0; color: #7b878f; font-size: 13px; }
+.customerEmpty a { margin-top: 6px; padding: 9px 18px; border-radius: 9px; background: #c65d25; color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; }
+
+/* The shop pages drawn inside the customer menu do not need their own header. */
+.embeddedMarketplace { min-height: calc(100vh - 66px); background: transparent; }
+.embeddedOrderPage { min-height: calc(100vh - 66px); background: transparent; }
+.embeddedOrderPage .orderPageContainer { width: min(1100px, calc(100% - 76px)); padding-top: 30px; }
+.embeddedMarketplace .marketContainer { padding-top: 34px; }
+
+:root[data-theme="dark"] .customerPageHeading h1,
+:root[data-theme="dark"] .customerOrderTop b,
+:root[data-theme="dark"] .customerOrderBottom strong,
+:root[data-theme="dark"] .customerEmpty strong { color: var(--theme-text); }
+:root[data-theme="dark"] .customerOrderCard,
+:root[data-theme="dark"] .customerEmpty { border-color: var(--theme-border); background: var(--theme-surface); color: var(--theme-text); }
+:root[data-theme="dark"] .customerOrderCard.hasNews { border-color: #8b5d3e; }
+:root[data-theme="dark"] .customerOrderBottom { border-color: var(--theme-border); }
+:root[data-theme="dark"] .customerOrderItems,
+:root[data-theme="dark"] .customerOrderTop small,
+:root[data-theme="dark"] .customerEmpty p { color: var(--theme-muted); }
+:root[data-theme="dark"] .customerNewsBanner,
+:root[data-theme="dark"] .customerOrderNews { border-color: #68462f; background: #2d2119; color: #ffc9a3; }
+:root[data-theme="dark"] .customerMarkRead { border-color: var(--theme-border); background: var(--theme-raised); color: #ffb17d; }
+@media (max-width: 820px) {
+  .customerPage { padding: 22px 16px 48px; }
+  .embeddedOrderPage .orderPageContainer { width: calc(100% - 32px); }
+}
+
+/* Keep the floating button off the profile at the bottom of the customer menu. */
+body:has(.customerHomePage) .cornerTools { right: 18px; left: auto; }
+
+/* The account options under the menu, shown while the customer is on the Account page. */
+.customerSubLabel { margin-top: 8px; }
+.customerSubNav a { min-height: 34px; padding-left: 14px; color: #9fb0b8; font-size: 11px; }
+.customerSubNav .adminIcon { width: 15px; height: 15px; }
+
+.accountMessage:not(.error) { padding: 9px 12px; border: 1px solid #bfe0cb; border-radius: 9px; background: #eaf7ef; color: #25623c; font-weight: 700; }
+:root[data-theme="dark"] .accountMessage:not(.error) { border-color: #2f5f43; background: #1c3a2a; color: #9be2ad; }

@@ -66,6 +66,10 @@ export type CustomerDetails = {
   orders: Array<{ id: number; status: string; paymentStatus: string; total: number; createdAt: string; itemCount: number }>;
 };
 
+// The red numbers on the admin menu.
+export type AdminNotifications = { newOrders: number };
+export type OrderUpdate = { orderId: number; status: string; at: string };
+
 export type AdminOverview = {
   metrics: { activeProducts: number; lowStockCount: number; outOfStockCount: number; openOrders: number };
   recentOrders: Array<{ id: number; customerName: string; customerEmail: string; total: number; status: string; trackingCode: string | null; createdAt: string }>;

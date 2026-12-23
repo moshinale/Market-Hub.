@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "@/frontend/data/api-client";
-import type { AccountDetails, AdminCoupon, AdminOverview, CustomerDetails, CustomerPage, ProductReviews, RecentOrder, SalesAnalytics, ShopCatalog, StaffOrder, TaskSummary, TeamMember, TrackedOrder } from "@/shared/types/api";
+import type { AccountDetails, AdminCoupon, AdminNotifications, AdminOverview, OrderUpdate, CustomerDetails, CustomerPage, ProductReviews, RecentOrder, SalesAnalytics, ShopCatalog, StaffOrder, TaskSummary, TeamMember, TrackedOrder } from "@/shared/types/api";
 import type { AnalyticsRange } from "@/shared/analytics-ranges";
 import { getCatalogParams } from "@/shared/catalog-filters";
 import type { CatalogFilters } from "@/shared/catalog-filters";
@@ -143,4 +143,21 @@ export const analyticsQuery = (range: AnalyticsRange) => queryOptions({
 export const customerQuery = (id: number) => queryOptions({
   queryKey: ["customer", id],
   queryFn: async ({ signal }) => (await apiRequest<{ customer: CustomerDetails }>(`/api/admin/customers/${id}`, { signal })).customer,
+});
+
+// The red number on the admin menu. It looks again every 15 seconds, so a new order shows up without a reload.
+export const notificationsQuery = queryOptions({
+  queryKey: ["admin-notifications"],
+  queryFn: ({ signal }) => apiRequest<AdminNotifications>("/api/admin/notifications", { signal }),
+  refetchInterval: 15_000,
+  // Always ask the server when the admin comes back to the tab, instead of trusting an old number.
+  staleTime: 0,
+});
+
+// The orders with news for this customer. It looks again every 15 seconds, so a shipped order shows up without a reload.
+export const orderUpdatesQuery = (userId: number) => queryOptions({
+  queryKey: ["order-updates", userId],
+  queryFn: async ({ signal }) => (await apiRequest<{ updates: OrderUpdate[] }>("/api/orders/updates", { signal })).updates,
+  refetchInterval: 15_000,
+  staleTime: 0,
 });

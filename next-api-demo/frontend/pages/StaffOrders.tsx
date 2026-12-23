@@ -9,7 +9,7 @@ import { useDebounced } from "@/frontend/hooks/useDebounced";
 import { apiRequest } from "@/frontend/data/api-client";
 import { formatDateTime } from "@/shared/date-format";
 import { formatPrice } from "@/shared/money";
-import { adminProductsQuery, orderQuery, staffOrdersQuery } from "@/frontend/data/queries";
+import { adminProductsQuery, notificationsQuery, orderQuery, staffOrdersQuery } from "@/frontend/data/queries";
 import type { StaffOrder } from "@/shared/types/api";
 
 const nextStep: Record<string, { status: string; label: string }> = {
@@ -47,6 +47,8 @@ export default function StaffOrders({ embedded = false }: { embedded?: boolean }
     // Load the queue again even after an error, because another staff member may have moved the order.
     onSettled: (_result, _problem, { order }) => Promise.all([
       queryClient.invalidateQueries({ queryKey: ["staff-orders"] }),
+      // Confirming an order removes it from the red number on the menu.
+      queryClient.invalidateQueries(notificationsQuery),
       queryClient.invalidateQueries({ queryKey: orderQuery(order.id).queryKey }),
     ]),
   });

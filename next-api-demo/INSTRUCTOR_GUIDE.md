@@ -8,6 +8,7 @@ Use this as a quick map while opening the code. The comments added to the main h
 - `backend/api/auth/[...nextauth]/route.ts` exposes NextAuth's sign-in, callback, session, and sign-out HTTP endpoints.
 - `backend/auth/session.ts` calls `auth()` on the server, looks the user up again in the database, and compares `sessionVersion`. This makes the current database role authoritative and lets a password change invalidate older sessions.
 - `frontend/components/AuthContext.tsx` shares login, session, and logout state with interactive React components. It improves UI state; server routes still enforce authentication and roles.
+- `frontend/hooks/useEndSessionWhenSiteClosed.ts` ends the sign-in when the last tab of the site is closed. Every open tab holds a browser Web Lock, and the browser releases it by itself when the tab closes. A tab that opens when no other tab holds a lock means everything was closed, so it signs the old session out. A reload or a second tab opened beside the first stays signed in. The cookie itself still lasts seven days; this rule is in the browser.
 - `frontend/hooks/useHydrated.ts` keeps the submit button of every password form off until the page's JavaScript is running. Before that, the browser would send the form by itself and show the password in the address bar.
 - Admin and staff pages use server-side role checks. Public signup always assigns the customer role. `scripts/promote-admin.mjs` is a command-line helper for an existing local account, not a public admin-signup route.
 
